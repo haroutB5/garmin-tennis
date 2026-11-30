@@ -1,0 +1,135 @@
+import Toybox.Lang;
+import Toybox.System;
+import Toybox.WatchUi;
+
+// Input on the scoring screen (Venu 3: touch + START top-right + BACK bottom-right).
+//   tap top half      -> point to opponent
+//   tap bottom half   -> point to me
+//   middle band       -> ignored (dead zone against sloppy taps)
+//   BACK / swipe right-> undo last point
+//   START or hold BACK-> match menu (pause, end, ...)
+class ScoreDelegate extends WatchUi.BehaviorDelegate {
+    const DEAD_BAND = 32;      // px either side of the centre line
+    const DEBOUNCE_MS = 400;   // ignore a second tap this soon (double-tap, sweat smear)
+
+    hidden var _c as MatchController;
+    hidden var _v as ScoreView;
+    hidden var _last as Number = -100000;
+
+    function initialize(c as MatchController, v as ScoreView) {
+        BehaviorDelegate.initialize();
+        _c = c;
+        _v = v;
+    }
+
+    function onTap(evt as WatchUi.ClickEvent) as Boolean {
+        var now = System.getTimer();
+        if (now - _last < DEBOUNCE_MS) {
+            return true;
+        }
+        if (_c.paused) {
+            _v.toast("Paused: START");
+            return true;
+        }
+        var xy = evt.getCoordinates();
+        var cy = System.getDeviceSettings().screenHeight / 2;
+        var y = xy[1];
+        var who;
+        if (y < cy - DEAD_BAND) {
+            who = Tennis.OPP;
+        } else if (y > cy + DEAD_BAND) {
+            who = Tennis.ME;
+        } else {
+            return true;
+        }
+        _last = now;
+        var ev = _c.point(who);
+        _v.flash(who);
+        if ((ev & Tennis.EV_MATCH) != 0) {
+            showSummary(_c);
+        }
+        return true;
+    }
+
+    function onBack() as Boolean {
+        if (!_c.undo()) {
+            _v.toast("Nothing to undo");
+        } else {
+            _v.toast("Undone");
+        }
+        return true;
+    }
+
+    function onKey(evt as WatchUi.KeyEvent) as Boolean {
+        if (evt.getKey() == WatchUi.KEY_ENTER) {
+            openMatchMenu(_c);
+            return true;
+        }
+        return false;
+    }
+
+    function onMenu() as Boolean {
+        openMatchMenu(_c);
+        return true;
+    }
+
+    // Taps are handled in onTap; never let a tap fall through to a select action.
+    function onSelect() as Boolean {
+        return true;
+    }
+}
+
+function showSummary(c as MatchController) as Void {
+    var v = new SummaryView(c);
+    WatchUi.switchToView(v, new SummaryDelegate(c), WatchUi.SLIDE_UP);
+}
+
+function showScore(c as MatchController) as Void {
+    var v = new ScoreView(c);
+    WatchUi.switchToView(v, new ScoreDelegate(c, v), WatchUi.SLIDE_DOWN);
+}
+
+function openMatchMenu(c as MatchController) as Void {
+    var m = new WatchUi.Menu2({:title => "Match"});
+    m.addItem(new WatchUi.MenuItem(c.paused ? "Resume" : "Pause", c.paused ? "Timer is stopped" : "Stop the timer", :pause, null));
+    m.addItem(new WatchUi.MenuItem("End match", c.match.scoreString().length() > 0 ? c.match.scoreString() : "Show summary", :end, null));
+    if (c.match.pointCount == 0) {
+        m.addItem(new WatchUi.MenuItem("Swap server", "Other player serves first", :swap, null));
+    }
+    m.addItem(new WatchUi.MenuItem("Back to score", null, :back, null));
+    WatchUi.pushView(m, new MatchMenuDelegate(c), WatchUi.SLIDE_UP);
+}
+
+class MatchMenuDelegate extends WatchUi.Menu2InputDelegate {
+    hidden var _c as MatchController;
+
+    function initialize(c as MatchController) {
+        Menu2InputDelegate.initialize();
+        _c = c;
+    }
+
+    function onSelect(item as WatchUi.MenuItem) as Void {
+        var id = item.getId();
+        if (id == :pause) {
+            if (_c.paused) {
+                _c.resume();
+            } else {
+                _c.pause();
+            }
+            WatchUi.popView(WatchUi.SLIDE_DOWN);
+        } else if (id == :end) {
+            WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
+            _c.pause();
+            showSummary(_c);
+        } else if (id == :swap) {
+            _c.swapFirstServer();
+            WatchUi.popView(WatchUi.SLIDE_DOWN);
+        } else {
+            WatchUi.popView(WatchUi.SLIDE_DOWN);
+        }
+    }
+
+    function onBack() as Void {
+        WatchUi.popView(WatchUi.SLIDE_DOWN);
+    }
+}

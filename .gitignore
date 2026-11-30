@@ -1,0 +1,9 @@
+bin/
+*.prg
+*.iq
+*.der
+*.pem
+*.debug.xml
+*.prg.debug.xml
+.DS_Store
+tools/sim/out/
