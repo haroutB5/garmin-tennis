@@ -107,8 +107,9 @@ class SummaryDelegate extends WatchUi.BehaviorDelegate {
         return false;
     }
 
+    // Let taps and START through to onTap / onKey.
     function onSelect() as Boolean {
-        return true;
+        return false;
     }
 
     function onMenu() as Boolean {

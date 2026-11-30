@@ -73,9 +73,10 @@ class ScoreDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    // Taps are handled in onTap; never let a tap fall through to a select action.
+    // A tap and the START button both arrive here first. Returning false lets
+    // them through to onTap (with coordinates) and onKey (KEY_ENTER).
     function onSelect() as Boolean {
-        return true;
+        return false;
     }
 }
 

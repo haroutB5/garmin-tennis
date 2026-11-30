@@ -1,5 +1,6 @@
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.Math;
 import Toybox.System;
 import Toybox.Timer;
 import Toybox.WatchUi;
@@ -105,14 +106,14 @@ class ScoreView extends WatchUi.View {
         var rowOpp = (h * 0.30).toNumber();
         var rowMe = h - rowOpp;
 
-        drawHeader(dc, cx, (h * 0.085).toNumber(), m, standalone);
+        drawHeader(dc, cx, (h * 0.1).toNumber(), m, standalone);
 
         // Points
         drawPoints(dc, cx + (w * 0.04).toNumber(), rowOpp, m.pointLabel(Tennis.OPP));
         drawPoints(dc, cx + (w * 0.04).toNumber(), rowMe, m.pointLabel(Tennis.ME));
 
         // Games in the current set (or the target in a standalone tiebreak)
-        var gx = (w * 0.17).toNumber();
+        var gx = (w * 0.21).toNumber();
         if (!standalone) {
             drawGames(dc, gx, rowOpp, m.games[Tennis.OPP], "THEM", C_OPP, true);
             drawGames(dc, gx, rowMe, m.games[Tennis.ME], "ME", C_ME, false);
@@ -137,7 +138,7 @@ class ScoreView extends WatchUi.View {
         dc.drawLine((w * 0.06).toNumber(), cy - 32, w - (w * 0.06).toNumber(), cy - 32);
         dc.drawLine((w * 0.06).toNumber(), cy + 32, w - (w * 0.06).toNumber(), cy + 32);
         dc.setPenWidth(1);
-        drawSets(dc, (w * 0.27).toNumber(), cy, m);
+        drawSets(dc, (w * 0.31).toNumber(), cy, m);
         drawCourt(dc, cx, cy, m);
         drawClocks(dc, (w * 0.73).toNumber(), cy);
 
@@ -172,6 +173,9 @@ class ScoreView extends WatchUi.View {
         } else if (m.isDecidingPoint()) {
             txt = m.deuceRule == Tennis.DEUCE_STAR ? "STAR POINT" : "GOLDEN POINT";
             col = C_ALERT;
+        } else if (m.advantage() >= 0) {
+            txt = m.advantage() == Tennis.ME ? "ADVANTAGE ME" : "ADVANTAGE THEM";
+            col = m.advantage() == Tennis.ME ? C_ME : C_OPP;
         } else if (m.isDeuce()) {
             txt = m.deuceRule == Tennis.DEUCE_STAR ? "DEUCE " + m.deuceNumber().toString() + "/3" : "DEUCE";
             col = C_TEXT;
@@ -188,7 +192,20 @@ class ScoreView extends WatchUi.View {
             txt = "SET " + m.setNumber().toString();
         }
         dc.setColor(col, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, y, Graphics.FONT_SMALL, txt, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        // Round screen: the text must fit the chord at the top of its line.
+        var r = dc.getWidth() / 2;
+        var fonts = [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY] as Array<Graphics.FontDefinition>;
+        var font = Graphics.FONT_XTINY;
+        for (var i = 0; i < fonts.size(); i++) {
+            var top = y - dc.getFontHeight(fonts[i]) / 2;
+            var dy = r - top;
+            var room = dy < r ? 2 * Math.sqrt(r * r - dy * dy) - 24 : 0;
+            if (dc.getTextWidthInPixels(txt as String, fonts[i]) <= room) {
+                font = fonts[i];
+                break;
+            }
+        }
+        dc.drawText(cx, y, font, txt as String, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
     hidden function drawPoints(dc as Dc, x as Number, y as Number, label as String) as Void {
@@ -213,8 +230,9 @@ class ScoreView extends WatchUi.View {
         dc.setColor(C_TEXT, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x, y, Graphics.FONT_NUMBER_MEDIUM, g.toString(), Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         dc.setColor(col, Graphics.COLOR_TRANSPARENT);
-        var ly = labelAbove ? y - bh / 2 - 18 : y + bh / 2 + 18;
-        dc.drawText(x, ly, Graphics.FONT_XTINY, who, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        // Label nudged inwards: the screen edge is close at the top-left.
+        var ly = labelAbove ? y - bh / 2 - 16 : y + bh / 2 + 16;
+        dc.drawText(x + 12, ly, Graphics.FONT_XTINY, who, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
     // Completed sets as a two-row mini scoreboard: opponent on top, me below.

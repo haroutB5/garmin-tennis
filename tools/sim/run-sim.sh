@@ -8,8 +8,9 @@ PRG=$(readlink -f "$1"); DEV=$2; mkdir -p "$3"; OUT=$(readlink -f "$3"); SCR=${4
 HERE=$(dirname "$(readlink -f "$0")")
 G=/home/harout/.Garmin/ConnectIQ
 ARGS=(-v $G/Sdks:$G/Sdks:ro -v $G/Devices:$G/Devices:ro
+      -v $G/Fonts:/fonts:ro   # device fonts: connect-iq-sdk-manager device download -d venu3 --include-fonts
       -v "$HERE/in-container.sh:/in-container.sh:ro" -v "$PRG:/work/app.prg:ro" -v "$OUT:/out"
-      -e HOME=/home/harout -e DEV="$DEV" -e WAIT="${WAIT:-12}" -e MDARGS="${MDARGS:-}")
+      -e HOME=/home/harout -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -e DEV="$DEV" -e WAIT="${WAIT:-12}" -e MDARGS="${MDARGS:-}")
 if [ -n "$SCR" ]; then ARGS+=(-v "$(readlink -f "$SCR"):/work/script.sh:ro" -e SCRIPT=/work/script.sh); fi
 [ -n "${DX:-}" ] && ARGS+=(-e DX="$DX" -e DY="$DY")
 docker image inspect ciq-sim:ubuntu2204 >/dev/null 2>&1 || docker build -t ciq-sim:ubuntu2204 "$HERE"

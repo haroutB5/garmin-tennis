@@ -1,0 +1,116 @@
+# Rally Tally
+
+A tennis scorekeeper for the Garmin **Venu 3** (Connect IQ watch app, Monkey C).
+Tap the top or bottom half of the screen to score, and it records the match as
+a Garmin **Tennis** activity (HR, one lap per set, serve/return points won).
+
+Besides best-of-3/5/unlimited sets, it has two standalone tiebreak formats:
+**Tiebreak to 7** and **Tiebreak to 10**.
+
+![screens](docs/contact-sheet.png)
+
+## On the watch
+
+| Action | What it does |
+|---|---|
+| Tap **top half** | Point to the opponent ("THEM") |
+| Tap **bottom half** | Point to me ("ME") |
+| Tap the **middle band** (mini court, ±32 px) | Nothing. It's a dead zone, so a sloppy tap on the line doesn't score |
+| **BACK** (bottom button) or swipe right from the left edge | Undo the last point (up to 50) |
+| **START** (top button) or hold BACK | Match menu: Pause/Resume, End match, Swap server (before the first point), Back to score |
+
+* A second tap within 0.4 s is ignored (double taps, sweat smears).
+* The watch buzzes once for a point, twice for a game, three times for **change ends**, and long for a set or match.
+* While paused, taps don't score.
+* At match point the summary opens automatically. Tap or START opens **Save / Next match / Discard**. BACK on the summary undoes the winning point.
+
+Screen: big white points on black. Games in the current set sit in the coloured
+boxes (orange = them, cyan = me). The yellow ball marks the server. The middle
+band has completed sets (left), a mini court (centre) and the set clock and HR
+(right). The header shows SET n / DEUCE / ADVANTAGE / GOLDEN POINT /
+STAR POINT / TIEBREAK / CHANGE ENDS. The footer shows the match clock.
+
+**Mini court:** I play from the bottom. The ball shows where the server stands
+(deuce = server's right, ad = left), and the shaded box is the cross-court box
+they serve into. On a golden/star point both boxes are shaded, because the
+receiver picks the side.
+
+## Setup menu
+
+* **Format:** Best of 3 sets · Best of 5 sets · Unlimited sets · Tiebreak to 7 · Tiebreak to 10
+* **Deciding set** (best of 3/5): Full set, or Super tiebreak (first to 10, win by 2) instead of the last set
+* **Deuce rule** (set formats): Advantage · Golden point · Star point
+* **First server:** Me / Opponent
+
+The choices are remembered between matches.
+
+## Scoring rules implemented
+
+* Games: 0/15/30/40, then the deuce rule:
+  * **Advantage:** win by two points.
+  * **Golden point** (no-ad): at 40-40 the next point wins the game.
+  * **Star Point:** the first and second deuce are played with advantage as normal. If the game reaches deuce a third time, the next point (the star point) wins it. The receiver chooses the side for that point. Source: the International Padel Federation (FIP) approved the Star Point unanimously on 28 Nov 2025 and uses it from the 2026 season ([FIP announcement](https://www.padelfip.com/2025/12/between-innovation-and-tradition-introducing-the-star-point-the-scoring-system-that-appeals-to-everyone)). It is **not** in the ITF Rules of Tennis, which only allow No-Ad (golden point) as an alternative. Here it's offered as an optional club rule.
+* Sets: first to 6 games, win by 2. At **6-6** there's a **7-point tiebreak** (first to 7, win by 2), in every set including a full deciding set.
+* **Super tiebreak:** if chosen, it replaces the deciding set at 1-1 (Bo3) or 2-2 (Bo5). First to 10, win by 2.
+* **Tiebreak to 7 / to 10** (standalone match): first to 7/10, win by 2. So 7-6 continues and 8-6 wins; 10-9 continues and 11-9 wins.
+* **Serve:** servers alternate by game, and the order carries across sets. In a tiebreak, the player whose turn it is serves 1 point, then each player serves 2 (A, B, B, A, A, ...). The first point is from the deuce court, then sides alternate. After a tiebreak set, the player who received first in the tiebreak serves first in the next set.
+* **Change ends:** after odd games of each set (1, 3, 5, ...). At the end of a set if its game total is odd (a 7-6 set counts as 13). Every 6 points in any tiebreak.
+* Unlimited sets never finish on their own: use **End match**.
+
+## Activity recording
+
+* `ActivityRecording` session, sport **Tennis** (`Activity.SPORT_TENNIS`). Falls back to Generic if the firmware doesn't have it. HR comes from the wrist sensor.
+* **One lap per set.** A set's lap is closed when the first point of the next set is played (or when the session stops), so undoing a set-winning point straight away doesn't leave a stray lap.
+* Pause stops the timer. **Next match** keeps the same activity and starts a new lap.
+* Custom FIT (developer) fields, verified in the simulator FIT with `fitdecode`:
+
+| id | message | field |
+|---|---|---|
+| 0, 1 | lap | `set_games_me`, `set_games_opp` |
+| 2, 3 | lap | `set_serve_won`, `set_return_won` (my points won on serve / on return in that set) |
+| 4, 5 | session | `sets_me`, `sets_opp` |
+| 6, 7 | session | `serve_pts_won`, `serve_pts` |
+| 8, 9 | session | `return_pts_won`, `return_pts` |
+| 10 | session | `match_score` string, e.g. `6-4 3-6 [10-8]` (my score first; with Next match: `match1 \| match2`) |
+
+* If the app is closed mid-match (system exit, low battery), the recording is saved.
+
+## Build, test, simulator
+
+```bash
+./build.sh                 # signed bin/rallytally-venu3.prg (key: ~/.config/garmin-ciq/developer_key.der)
+./build.sh venu3 venu3s
+./test.sh                  # builds with --unit-test, runs all (:test) in the venu3 simulator
+tools/sim/run-sim.sh bin/rallytally-venu3.prg venu3 tools/sim/out/bo3  tools/sim/scripts/scenario-bo3.sh
+tools/sim/run-sim.sh bin/rallytally-venu3.prg venu3 tools/sim/out/tb10 tools/sim/scripts/scenario-tb10.sh
+```
+
+The simulator runs headless in Docker (`ciq-sim:ubuntu2204`, Xvfb, built from
+`tools/sim/Dockerfile`). Scenario scripts drive it with `xdotool` (`me N`,
+`opp N`, `start_btn`, `back_btn`, `drag`, `shot NAME`). The simulator needs the
+device fonts: `connect-iq-sdk-manager device download -d venu3 --include-fonts`.
+Heavy steps go through `dev-team/tools/heavy-job.sh`.
+
+Code layout: `source/TennisMatch.mc` is the pure scoring engine with no device
+APIs, and `test/TennisMatchTests.mc` has 17 tests for it. `MatchController.mc`
+handles the engine, recording, FIT fields, clock and vibration. The UI is in
+`ScoreView`/`ScoreDelegate`, `SetupMenu` and `SummaryView`.
+
+## Sideload onto the Venu 3 (USB cable, Linux)
+
+1. `./build.sh` (output: `bin/rallytally-venu3.prg`).
+2. Plug the Venu 3 into the PC with its charging cable and wake the watch. It connects as an MTP device. Open it once in the file manager (it shows as *Venu 3*) so GVFS mounts it, or run `gio mount -li | grep -i -A3 garmin`.
+3. `./sideload.sh`. This copies the file to `GARMIN/APPS/RallyTally.prg` on the watch. To do it by hand, copy `bin/rallytally-venu3.prg` into *Internal Storage → GARMIN → APPS*.
+4. Eject the watch in the file manager and unplug it. The watch shows *Verifying Connect IQ apps* for a moment.
+5. On the watch, press the top-right button and scroll to **Rally Tally**. If it isn't in the list, scroll to the bottom, choose *Edit/Add*, and add it.
+6. To update, repeat steps 1-4 (the file is overwritten). To remove, delete `GARMIN/APPS/RallyTally.prg`.
+
+## Known gaps
+
+* Tested in the Connect IQ simulator only, not yet on a physical Venu 3. Things to check on the watch: tap feel, outdoor readability, and the BACK-button/edge-swipe undo.
+* Big digits use a vector font (`RobotoCondensedBold` if the watch has it, else regular Roboto, which is what the simulator shows).
+* Singles only: no doubles server rotation. No break-point or set-point indicators.
+* A deciding full set always uses a 7-point tiebreak at 6-6. Advantage final sets and the Grand Slam 10-point tiebreak at 6-6 aren't options.
+* Undo across a set boundary *after* the next set has started can leave one extra lap. The scores themselves are always correct.
+* The match isn't restored if the app is killed. The activity is saved, but scoring can't resume.
+* Garmin Connect generally shows Connect IQ custom fields only for store-installed apps. With a sideload the values are in the FIT file (*Export Original*) but may not appear on the Connect activity page.
