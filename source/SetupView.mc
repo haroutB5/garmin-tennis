@@ -196,7 +196,8 @@ class ChoiceView extends WatchUi.View {
         var n = _labels.size();
         var hints = _hints;
         var areaTop = (h * 0.20).toNumber();
-        var areaBot = (h * 0.90).toNumber();
+        // Plain lists stop higher so the last row is not squeezed by the round edge.
+        var areaBot = (h * (hints != null ? 0.90 : 0.87)).toNumber();
         var rowH = (areaBot - areaTop) / n;
         var maxH = (h * (hints != null ? 0.19 : 0.15)).toNumber();
         if (rowH > maxH) {

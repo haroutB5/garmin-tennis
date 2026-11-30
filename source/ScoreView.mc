@@ -5,13 +5,16 @@ import Toybox.Timer;
 import Toybox.WatchUi;
 
 // Main scoring screen. Top half = opponent (THEM), bottom half = me; a tap on
-// a half scores for that player. Each half: games (set formats) | points | serve ball.
-// The middle band (a dead zone for taps) has completed sets | match time | HR,
-// and the footer shows the time of day.
+// a half scores for that player. Each half: games (set formats) | big points,
+// and on the right a top-down court (them at the top, me at the bottom) with
+// the server behind their baseline and the service box the serve must land in.
+// The middle band (a dead zone for taps) has completed sets | match time, and
+// the footer heart rate and the time of day.
 class ScoreView extends WatchUi.View {
     hidden var _c as MatchController;
     hidden var _timer as Timer.Timer?;
     hidden var _big as Graphics.FontType? = null;
+    hidden var _mid as Graphics.FontType? = null;
     hidden var _flashSide as Number = -1;
     hidden var _flashUntil as Number = 0;
     hidden var _toast as String? = null;
@@ -32,6 +35,11 @@ class ScoreView extends WatchUi.View {
             if (f != null) {
                 _big = f;
             }
+            // Smaller size for labels too wide for the column (AD, 10+).
+            _mid = Graphics.getVectorFont({
+                :face => ["RobotoCondensedBold", "RobotoBold", "RobotoRegular", "YantramanavRegular"],
+                :size => (h * 0.27).toNumber()
+            });
         }
     }
 
@@ -97,14 +105,34 @@ class ScoreView extends WatchUi.View {
 
         drawHeader(dc, cx, (h * 0.11).toNumber(), m, standalone);
 
-        // Points, big
-        var px = cx + (w * 0.04).toNumber();
-        drawPoints(dc, px, rowOpp, m.pointLabel(Tennis.OPP));
-        drawPoints(dc, px, rowMe, m.pointLabel(Tennis.ME));
+        // Court column on the right: tall enough to read at a glance, inside
+        // the round edge (corners checked against the safe circle).
+        var cw = (w * 0.23).toNumber();
+        var ch = (h * 0.48).toNumber();
+        var x0 = (w * 0.778).toNumber() - cw / 2;
+        var y0 = cy - ch / 2;
+        drawCourt(dc, x0, y0, cw, ch, m);
+
+        // Points, big, centred between the games box and the court.
+        var gx = (w * 0.21).toNumber();
+        // Both rows share one size: the smaller one when either label (15,
+        // 30, 40, AD, 10+) would come closer than ~22 px to the box or court.
+        var pl = gx + 37 + 22;
+        var pr = x0 - 22;
+        var px = (gx + 37 + x0) / 2;
+        var lo = m.pointLabel(Tennis.OPP);
+        var lm = m.pointLabel(Tennis.ME);
+        var pf = _big;
+        var mf = _mid;
+        if (pf != null && mf != null &&
+            (dc.getTextWidthInPixels(lo, pf) > pr - pl || dc.getTextWidthInPixels(lm, pf) > pr - pl)) {
+            pf = mf;
+        }
+        drawPoints(dc, px, rowOpp, lo, pf);
+        drawPoints(dc, px, rowMe, lm, pf);
 
         // Left column: games of the current set in a coloured box, or just the
         // name in a standalone tiebreak (same place, same colours).
-        var gx = (w * 0.21).toNumber();
         if (standalone) {
             Ui.text(dc, gx, rowOpp, "THEM", Ui.OPP_C, [Graphics.FONT_SMALL, Graphics.FONT_TINY] as Array<Graphics.FontType>);
             Ui.text(dc, gx, rowMe, "ME", Ui.ME_C, [Graphics.FONT_SMALL, Graphics.FONT_TINY] as Array<Graphics.FontType>);
@@ -113,17 +141,13 @@ class ScoreView extends WatchUi.View {
             drawGames(dc, gx, rowMe, m.games[Tennis.ME], "ME", Ui.ME_C, false);
         }
 
-        // The one serve indicator: ball beside the server's points, with the
-        // court side they serve from (towards the centre line).
-        if (!m.over) {
-            drawServe(dc, (w * 0.83).toNumber(), m.server == Tennis.OPP ? rowOpp : rowMe, m.server == Tennis.OPP, m);
-        }
-
-        // Centre band: completed sets | match time | heart rate
+        // Centre band, left of the court: completed sets | match time
+        var bandL = (w * 0.05).toNumber();
+        var bandR = x0 - 12;
         dc.setColor(Ui.LINE, Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(2);
-        dc.drawLine((w * 0.05).toNumber(), cy - band, w - (w * 0.05).toNumber(), cy - band);
-        dc.drawLine((w * 0.05).toNumber(), cy + band, w - (w * 0.05).toNumber(), cy + band);
+        dc.drawLine(bandL, cy - band, bandR, cy - band);
+        dc.drawLine(bandL, cy + band, bandR, cy + band);
         dc.setPenWidth(1);
         if (standalone) {
             dc.setColor(Ui.DIM, Graphics.COLOR_TRANSPARENT);
@@ -133,16 +157,15 @@ class ScoreView extends WatchUi.View {
             drawSets(dc, (w * 0.30).toNumber(), cy, m);
         }
         dc.setColor(_c.paused ? Ui.RED : Ui.TEXT, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, cy, Graphics.FONT_SMALL, MatchController.fmtTime(_c.matchMs()), Ui.CV);
-        drawHr(dc, (w * 0.71).toNumber(), cy);
+        var tx = ((w * 0.31).toNumber() + bandR) / 2 + 6;
+        dc.drawText(tx, cy, Graphics.FONT_SMALL, MatchController.fmtTime(_c.matchMs()), Ui.CV);
 
-        // Footer: time of day (the match time is in the band).
+        // Footer: heart rate and time of day (the match time is in the band).
         var foot = Ui.timeOfDay();
         if (_c.matchNo > 1) {
             foot = "M" + _c.matchNo.toString() + " · " + foot;
         }
-        Ui.text(dc, cx, h - (h * 0.09).toNumber(), foot, Ui.DIM,
-                [Graphics.FONT_TINY, Graphics.FONT_XTINY] as Array<Graphics.FontType>);
+        drawFooter(dc, cx, h - (h * 0.09).toNumber(), foot);
 
         var t = _toast;
         if (t != null && now < _toastUntil) {
@@ -188,9 +211,8 @@ class ScoreView extends WatchUi.View {
                 [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY] as Array<Graphics.FontType>);
     }
 
-    hidden function drawPoints(dc as Dc, x as Number, y as Number, label as String) as Void {
+    hidden function drawPoints(dc as Dc, x as Number, y as Number, label as String, f as Graphics.FontType?) as Void {
         dc.setColor(Ui.TEXT, Graphics.COLOR_TRANSPARENT);
-        var f = _big;
         if (f != null) {
             dc.drawText(x, y, f, label, Ui.CV);
         } else if (label.equals("AD")) {
@@ -214,14 +236,84 @@ class ScoreView extends WatchUi.View {
         Ui.text(dc, x + 10, ly, who, col, [Graphics.FONT_XTINY] as Array<Graphics.FontType>);
     }
 
-    // Server ball plus the side it is served from: DEUCE / AD side, or who
-    // picks the side on a golden or star point (the receiver).
-    hidden function drawServe(dc as Dc, x as Number, y as Number, top as Boolean, m as TennisMatch) as Void {
-        Ui.ball(dc, x, y, 17);
-        // One word on the centre-line side of the ball: the court side the
-        // point is served from, or PICK when the receiver chooses (golden/star point).
-        var lbl = m.isDecidingPoint() ? "PICK" : (m.serveSide() == Tennis.SIDE_DEUCE ? "DEUCE" : "AD");
-        Ui.text(dc, x, top ? y + 36 : y - 36, lbl, Ui.BALL, [Graphics.FONT_XTINY] as Array<Graphics.FontType>);
+    // Top-down court, net across the middle: them at the top, me at the
+    // bottom. The server is a ball behind their baseline on the side they
+    // serve from; the diagonal service box the serve must land in is filled.
+    // The server's backcourt names the side (DEUCE / AD). On a golden or
+    // star point the receiver picks: both their boxes are outlined, the ball
+    // waits in the middle and the receiver's backcourt says PICK.
+    hidden function drawCourt(dc as Dc, x0 as Number, y0 as Number, cw as Number, ch as Number,
+                              m as TennisMatch) as Void {
+        var x1 = x0 + cw;
+        var y1 = y0 + ch;
+        var xm = x0 + cw / 2;
+        var ym = y0 + ch / 2;
+        var sd = (ch / 2) * 54 / 100;          // service line: 6.40 m of 11.885 m from the net
+        var yst = ym - sd;
+        var ysb = ym + sd;
+
+        dc.setColor(0x0E2614, 0x0E2614);
+        dc.fillRectangle(x0, y0, cw, ch);
+
+        var cs = m.over ? null : m.courtServe();
+        if (cs != null) {
+            var srvTop = cs[0] == Tennis.OPP;
+            var by0 = srvTop ? ym : yst;       // receiver's boxes: other half
+            if (cs[3] == 1) {
+                dc.setColor(Ui.ALERT, Graphics.COLOR_TRANSPARENT);
+                dc.setPenWidth(3);
+                dc.drawRectangle(x0 + 3, by0 + 3, cw / 2 - 5, sd - 5);
+                dc.drawRectangle(xm + 2, by0 + 3, cw / 2 - 5, sd - 5);
+                dc.setPenWidth(1);
+            } else {
+                var bx = cs[2] == Tennis.COL_LEFT ? x0 : xm;
+                dc.setColor(0x4E6600, 0x4E6600);
+                dc.fillRectangle(bx, by0, cw / 2, sd);
+                dc.setColor(Ui.BALL, Graphics.COLOR_TRANSPARENT);
+                dc.setPenWidth(3);
+                dc.drawRectangle(bx + 1, by0 + 1, cw / 2 - 1, sd - 1);
+                dc.setPenWidth(1);
+            }
+        }
+
+        // Lines: sidelines, service lines, centre service line.
+        dc.setColor(0x9A9A9A, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(2);
+        dc.drawLine(x0, y0, x0, y1);
+        dc.drawLine(x1, y0, x1, y1);
+        dc.drawLine(x0, yst, x1, yst);
+        dc.drawLine(x0, ysb, x1, ysb);
+        dc.drawLine(xm, yst, xm, ysb);
+        // Baselines in the players' colours (the halves you tap).
+        dc.setPenWidth(3);
+        dc.setColor(Ui.OPP_C, Graphics.COLOR_TRANSPARENT);
+        dc.drawLine(x0, y0, x1 + 1, y0);
+        dc.setColor(Ui.ME_C, Graphics.COLOR_TRANSPARENT);
+        dc.drawLine(x0, y1, x1 + 1, y1);
+        // Net
+        dc.setColor(Ui.TEXT, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth(4);
+        dc.drawLine(x0 - 6, ym, x1 + 6, ym);
+        dc.setPenWidth(1);
+
+        if (cs == null) {
+            return;
+        }
+        var top = cs[0] == Tennis.OPP;
+        var picks = cs[3] == 1;
+        var q = cw / 4;
+        var bxs = picks ? xm : (cs[1] == Tennis.COL_LEFT ? x0 + q : x1 - q);
+        var bys = top ? y0 - 15 : y1 + 15;
+        Ui.ball(dc, bxs, bys, 11);
+        var srvBack = top ? (y0 + yst) / 2 : (ysb + y1) / 2;
+        var rcvBack = top ? (ysb + y1) / 2 : (y0 + yst) / 2;
+        if (picks) {
+            dc.setColor(Ui.ALERT, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(xm, rcvBack, Graphics.FONT_XTINY, "PICK", Ui.CV);
+        } else {
+            dc.setColor(Ui.BALL, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(xm, srvBack, Graphics.FONT_XTINY, m.serveSide() == Tennis.SIDE_DEUCE ? "DEUCE" : "AD", Ui.CV);
+        }
     }
 
     // Completed sets as small columns: opponent on top, me below (same as
@@ -258,11 +350,26 @@ class ScoreView extends WatchUi.View {
         }
     }
 
-    hidden function drawHr(dc as Dc, xl as Number, cy as Number) as Void {
-        Ui.heart(dc, xl + 12, cy, 26, Ui.RED);
+    // Heart rate and time of day in one centred line (smaller font if needed).
+    hidden function drawFooter(dc as Dc, cx as Number, y as Number, foot as String) as Void {
         var hr = _c.heartRate();
+        var hs = hr != null ? hr.toString() : "--";
+        var room = Ui.roomAt(dc, y - 14, y + 14);
+        var f = Graphics.FONT_TINY;
+        var hw = 22;
+        var gap = 18;
+        if (hw + 4 + dc.getTextWidthInPixels(hs, f) + gap + dc.getTextWidthInPixels(foot, f) > room) {
+            f = Graphics.FONT_XTINY;
+            hw = 18;
+            gap = 12;
+        }
+        var w1 = dc.getTextWidthInPixels(hs, f);
+        var w2 = dc.getTextWidthInPixels(foot, f);
+        var x = cx - (hw + 4 + w1 + gap + w2) / 2;
+        Ui.heart(dc, x + hw / 2, y, hw, Ui.RED);
         dc.setColor(Ui.TEXT, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(xl + 32, cy, Graphics.FONT_TINY, hr != null ? hr.toString() : "--",
-                    Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.drawText(x + hw + 4, y, f, hs, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.setColor(Ui.DIM, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x + hw + 4 + w1 + gap, y, f, foot, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 }

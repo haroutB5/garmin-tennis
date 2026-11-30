@@ -4,9 +4,9 @@ wtap 227 126 1.5             # Format row
 wtap 227 373 1.5             # Tiebreak to 10 (5th row)
 shot 01-setup-tb10
 wtap 227 369 2               # START
-wtap 227 227 0.6             # Coin toss
-shot 02-coin-toss
-sleep 2
+wtap 227 227 2.2             # Coin toss (lands after ~1.3 s)
+shot 02-coin-landed
+wtap 141 340 0.6             # START with the tossed server
 shot 03-coin-toss-toast
 for i in $(seq 1 9); do me 1; opp 1; done
 sleep 2
