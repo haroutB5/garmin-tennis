@@ -6,7 +6,6 @@ module Prefs {
     const K_FORMAT = "fmt";
     const K_DEUCE = "deuce";
     const K_FINAL = "final";
-    const K_FIRST = "first";
 
     function get(key as String, dflt as Number) as Number {
         var v = null;
@@ -29,7 +28,6 @@ module Prefs {
     function format() as Number { return get(K_FORMAT, Tennis.FMT_BO3); }
     function deuce() as Number { return get(K_DEUCE, Tennis.DEUCE_AD); }
     function finalSet() as Number { return get(K_FINAL, Tennis.FINAL_FULL); }
-    function first() as Number { return get(K_FIRST, Tennis.ME); }
 
     function isSetFormat(fmt as Number) as Boolean {
         return fmt == Tennis.FMT_BO3 || fmt == Tennis.FMT_BO5 || fmt == Tennis.FMT_UNLIMITED;
@@ -57,10 +55,6 @@ module Prefs {
     }
 
     function finalLabel(f as Number) as String {
-        return ["Full set", "Super tiebreak (10)"][f] as String;
-    }
-
-    function firstLabel(p as Number) as String {
-        return p == Tennis.ME ? "Me" : "Opponent";
+        return ["Full set", "Super tiebreak"][f] as String;
     }
 }

@@ -9,7 +9,6 @@ import Toybox.WatchUi;
 //   BACK / swipe right-> undo last point
 //   START or hold BACK-> match menu (pause, end, ...)
 class ScoreDelegate extends WatchUi.BehaviorDelegate {
-    const DEAD_BAND = 32;      // px either side of the centre line
     const DEBOUNCE_MS = 400;   // ignore a second tap this soon (double-tap, sweat smear)
 
     hidden var _c as MatchController;
@@ -28,16 +27,16 @@ class ScoreDelegate extends WatchUi.BehaviorDelegate {
             return true;
         }
         if (_c.paused) {
-            _v.toast("Paused: START");
+            _v.toast("Paused: START", 1500);
             return true;
         }
         var xy = evt.getCoordinates();
         var cy = System.getDeviceSettings().screenHeight / 2;
         var y = xy[1];
         var who;
-        if (y < cy - DEAD_BAND) {
+        if (y < cy - Ui.DEAD_BAND) {
             who = Tennis.OPP;
-        } else if (y > cy + DEAD_BAND) {
+        } else if (y > cy + Ui.DEAD_BAND) {
             who = Tennis.ME;
         } else {
             return true;
@@ -53,9 +52,9 @@ class ScoreDelegate extends WatchUi.BehaviorDelegate {
 
     function onBack() as Boolean {
         if (!_c.undo()) {
-            _v.toast("Nothing to undo");
+            _v.toast("Nothing to undo", 1500);
         } else {
-            _v.toast("Undone");
+            _v.toast("Undone", 1500);
         }
         return true;
     }
@@ -82,12 +81,20 @@ class ScoreDelegate extends WatchUi.BehaviorDelegate {
 
 function showSummary(c as MatchController) as Void {
     var v = new SummaryView(c);
-    WatchUi.switchToView(v, new SummaryDelegate(c), WatchUi.SLIDE_UP);
+    WatchUi.switchToView(v, new SummaryDelegate(c, v), WatchUi.SLIDE_UP);
 }
 
 function showScore(c as MatchController) as Void {
+    showScoreWith(c, null);
+}
+
+// Score screen, optionally with a message shown for 2.5 s (e.g. the coin toss).
+function showScoreWith(c as MatchController, msg as String?) as Void {
     var v = new ScoreView(c);
     WatchUi.switchToView(v, new ScoreDelegate(c, v), WatchUi.SLIDE_DOWN);
+    if (msg != null) {
+        v.toast(msg, 2500);
+    }
 }
 
 function openMatchMenu(c as MatchController) as Void {
@@ -95,7 +102,7 @@ function openMatchMenu(c as MatchController) as Void {
     m.addItem(new WatchUi.MenuItem(c.paused ? "Resume" : "Pause", c.paused ? "Timer is stopped" : "Stop the timer", :pause, null));
     m.addItem(new WatchUi.MenuItem("End match", c.match.scoreString().length() > 0 ? c.match.scoreString() : "Show summary", :end, null));
     if (c.match.pointCount == 0) {
-        m.addItem(new WatchUi.MenuItem("Swap server", "Other player serves first", :swap, null));
+        m.addItem(new WatchUi.MenuItem("Swap server", c.match.server == Tennis.ME ? "Them to serve first" : "Me to serve first", :swap, null));
     }
     m.addItem(new WatchUi.MenuItem("Back to score", null, :back, null));
     WatchUi.pushView(m, new MatchMenuDelegate(c), WatchUi.SLIDE_UP);

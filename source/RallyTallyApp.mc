@@ -22,8 +22,8 @@ class RallyTallyApp extends Application.AppBase {
     }
 
     function getInitialView() as [WatchUi.Views] or [WatchUi.Views, WatchUi.InputDelegates] {
-        var menu = new SetupMenu();
-        return [menu, new SetupMenuDelegate(menu)];
+        var v = new SetupView();
+        return [v, new SetupDelegate(v)];
     }
 }
 

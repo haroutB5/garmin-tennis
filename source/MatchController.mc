@@ -236,8 +236,9 @@ class MatchController {
         }
     }
 
-    // Same activity, new match (one lap per set continues).
-    function nextMatch() as Void {
+    // Same activity, new match (one lap per set continues); first = who serves first.
+    function nextMatch(first as Number) as Void {
+        _first = first;
         var m = match;
         _prev[0] += m.sets[0];
         _prev[1] += m.sets[1];
@@ -268,7 +269,8 @@ class MatchController {
     // Before the first point only: the other player serves first.
     function swapFirstServer() as Void {
         if (match.pointCount == 0) {
-            match = new TennisMatch(_fmt, _deuce, _final, 1 - match.firstServer);
+            _first = 1 - match.firstServer;
+            match = new TennisMatch(_fmt, _deuce, _final, _first);
             writeFields();
         }
     }

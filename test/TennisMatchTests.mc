@@ -440,3 +440,22 @@ function testSetHistoryStats(logger as Logger) as Boolean {
     ok = T.eq(logger, "set stats reset", x.setSrvPlayed[0] + x.setSrvPlayed[1], 0) && ok;
     return ok;
 }
+
+// The serve indicator reads server, serveSide() and isDecidingPoint(): check
+// them when the opponent serves first (picked on the "Who serves first?" screen).
+(:test)
+function testOpponentServesFirstIndicator(logger as Logger) as Boolean {
+    var x = T.m(Tennis.FMT_BO3, Tennis.DEUCE_GOLDEN, Tennis.FINAL_FULL, T.B);
+    var ok = x.server == T.B && x.firstServer == T.B && x.serveSide() == Tennis.SIDE_DEUCE;
+    x.point(T.A);
+    ok = ok && x.server == T.B && x.serveSide() == Tennis.SIDE_AD;
+    T.pointsFor(x, T.A, 3);                 // A breaks to love: 1-0 A
+    ok = ok && x.games[T.A] == 1 && x.server == T.A && x.serveSide() == Tennis.SIDE_DEUCE;
+    T.pointsFor(x, T.A, 3);
+    T.pointsFor(x, T.B, 3);                 // 40-40, golden point
+    ok = ok && x.isDecidingPoint() && x.serveSide() == Tennis.SIDE_DEUCE && x.server == T.A;
+    if (!ok) {
+        logger.error("server/side for an opponent-first match");
+    }
+    return ok;
+}
