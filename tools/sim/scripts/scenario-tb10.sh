@@ -1,20 +1,25 @@
-# Tiebreak to 10: pick the format, play to 9-9, then 11-9; summary; save.
-wtap 227 255 1.5             # Format row
-drag 227 380 120             # scroll the list
-shot 01-format-menu-scrolled
-wtap 227 245 1.5             # "Tiebreak to 10"
-shot 02-setup-tb10
-wtap 227 150 2               # Start match
+# Tiebreak to 10: pick the format, coin toss for the server, play to 9-9,
+# then 11-9; summary; Save.
+wtap 227 126 1.5             # Format row
+wtap 227 373 1.5             # Tiebreak to 10 (5th row)
+shot 01-setup-tb10
+wtap 227 369 2               # START
+wtap 227 227 0.6             # Coin toss
+shot 02-coin-toss
+sleep 2
+shot 03-coin-toss-toast
 for i in $(seq 1 9); do me 1; opp 1; done
-shot 03-tb10-9-9
+sleep 2
+shot 04-tb10-9-9
 me 1
-shot 04-tb10-10-9
+shot 05-tb10-10-9
 me 1                         # 11-9: match over -> summary
-sleep 1
-shot 05-summary
-wtap 227 227 1.5             # tap summary -> finish menu
-shot 06-finish-menu
-wtap 227 150 2.5             # Save
-shot 07-saved
+sleep 1.5
+shot 06-summary-tb10
+start_btn 1.5
+shot 07-finish-menu
+back_btn 1.5
+wtap 227 374 2.5             # Save button
+shot 08-saved
 find / -xdev -iname '*.fit' -mmin -10 2>/dev/null > /out/fit-files.txt
 mkdir -p /out/fit; while read -r f; do cp "$f" /out/fit/ 2>/dev/null; done < /out/fit-files.txt

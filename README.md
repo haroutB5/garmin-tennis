@@ -15,34 +15,40 @@ Besides best-of-3/5/unlimited sets, it has two standalone tiebreak formats:
 |---|---|
 | Tap **top half** | Point to the opponent ("THEM") |
 | Tap **bottom half** | Point to me ("ME") |
-| Tap the **middle band** (mini court, ±32 px) | Nothing. It's a dead zone, so a sloppy tap on the line doesn't score |
+| Tap the **middle band** (±32 px) | Nothing. It's a dead zone, so a sloppy tap on the line doesn't score |
 | **BACK** (bottom button) or swipe right from the left edge | Undo the last point (up to 50) |
 | **START** (top button) or hold BACK | Match menu: Pause/Resume, End match, Swap server (before the first point), Back to score |
 
 * A second tap within 0.4 s is ignored (double taps, sweat smears).
 * The watch buzzes once for a point, twice for a game, three times for **change ends**, and long for a set or match.
 * While paused, taps don't score.
-* At match point the summary opens automatically. Tap or START opens **Save / Next match / Discard**. BACK on the summary undoes the winning point.
+* At match point the summary opens automatically, with **Next match**, **Discard** and **Save** buttons (START opens the same choices as a menu). BACK on the summary undoes the winning point.
 
-Screen: big white points on black. Games in the current set sit in the coloured
-boxes (orange = them, cyan = me). The yellow ball marks the server. The middle
-band has completed sets (left), a mini court (centre) and the set clock and HR
-(right). The header shows SET n / DEUCE / ADVANTAGE / GOLDEN POINT /
-STAR POINT / TIEBREAK / CHANGE ENDS. The footer shows the match clock.
+Screen: big white points on black, top half = them (orange), bottom half = me
+(cyan). In set formats the games of the current set sit in the coloured box
+beside the points; in a standalone tiebreak the same place shows the name.
+**One serve indicator:** the yellow ball beside the server's points, with the
+court side under it (DEUCE / AD; PICK on a golden or star point, where the
+receiver chooses). The middle band has the completed sets (columns: them on
+top, me below, the set winner in colour), the match time (the only timer;
+red while paused) and heart rate. The header shows SET n / DEUCE /
+ADVANTAGE / GOLDEN POINT / STAR POINT / TIEBREAK / CHANGE ENDS, and the
+footer shows the time of day.
 
-**Mini court:** I play from the bottom. The ball shows where the server stands
-(deuce = server's right, ad = left), and the shaded box is the cross-court box
-they serve into. On a golden/star point both boxes are shaded, because the
-receiver picks the side.
+## Setup and who serves
 
-## Setup menu
+Setup is one screen with only the options that apply:
 
 * **Format:** Best of 3 sets · Best of 5 sets · Unlimited sets · Tiebreak to 7 · Tiebreak to 10
-* **Deciding set** (best of 3/5): Full set, or Super tiebreak (first to 10, win by 2) instead of the last set
-* **Deuce rule** (set formats): Advantage · Golden point · Star point
-* **First server:** Me / Opponent
+* **Deciding set** (best of 3/5 only): Full set, or Super tiebreak (first to 10, win by 2) instead of the last set
+* **Deuce rule** (set formats only): Advantage · Golden point · Star point
 
-The choices are remembered between matches.
+Tap a row to change it (all choices fit on one screen) and **START** (the green
+button or the START key) to continue. Then **Who serves first?**: tap the top
+half (them) or the bottom half (me), the same halves you score with, or **Coin
+toss** in the middle to let the watch pick. The match starts straight after.
+Until the first point you can still change it with START → **Swap server**.
+**Next match** asks again. The format choices are remembered between matches.
 
 ## Scoring rules implemented
 
@@ -92,9 +98,11 @@ device fonts: `connect-iq-sdk-manager device download -d venu3 --include-fonts`.
 Heavy steps go through `dev-team/tools/heavy-job.sh`.
 
 Code layout: `source/TennisMatch.mc` is the pure scoring engine with no device
-APIs, and `test/TennisMatchTests.mc` has 17 tests for it. `MatchController.mc`
+APIs, and `test/TennisMatchTests.mc` has its tests. `MatchController.mc`
 handles the engine, recording, FIT fields, clock and vibration. The UI is in
-`ScoreView`/`ScoreDelegate`, `SetupMenu` and `SummaryView`.
+`SetupView` (setup + option pickers), `ServeView` (who serves first),
+`ScoreView`/`ScoreDelegate` and `SummaryView`; `Ui.mc` has the colours and the
+round-screen helpers that keep text and buttons inside the circle.
 
 ## Sideload onto the Venu 3 (USB cable, Linux)
 
@@ -107,7 +115,7 @@ handles the engine, recording, FIT fields, clock and vibration. The UI is in
 
 ## Known gaps
 
-* Tested in the Connect IQ simulator only, not yet on a physical Venu 3. Things to check on the watch: tap feel, outdoor readability, and the BACK-button/edge-swipe undo.
+* 0.1.0 has been used on a real Venu 3; the 0.2.0 screens are checked in the simulator only so far. Worth checking on the watch: the custom setup screen and pickers, the server picker taps, and outdoor readability.
 * Big digits use a vector font (`RobotoCondensedBold` if the watch has it, else regular Roboto, which is what the simulator shows).
 * Singles only: no doubles server rotation. No break-point or set-point indicators.
 * A deciding full set always uses a 7-point tiebreak at 6-6. Advantage final sets and the Grand Slam 10-point tiebreak at 6-6 aren't options.
