@@ -88,6 +88,52 @@ module Ui {
                  [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY] as Array<Graphics.FontType>);
     }
 
+    const PAD = 14;           // px between a label and the edge of its box (inside the curve)
+
+    // Width a label may use inside a rounded box w x h with corner radius r:
+    // the curved ends eat into the glyph rows, then PAD on both sides.
+    function labelRoom(dc as Dc, w as Number, h as Number, r as Number, f as Graphics.FontType) as Number {
+        var g = glyphHalf(dc, f) + 2;
+        var inset = 0;
+        var dy = h / 2 - r;          // straight part of the side above/below the centre
+        if (g > dy && r > 0) {
+            var e = g - dy;
+            if (e > r) {
+                e = r;
+            }
+            inset = r - Math.sqrt(r * r - e * e).toNumber();
+        }
+        return w - 2 * (inset + PAD);
+    }
+
+    // Largest listed font in which s fits in maxW; the smallest one otherwise.
+    function fontFor(dc as Dc, s as String, fonts as Array<Graphics.FontType>, maxW as Number) as Graphics.FontType {
+        for (var i = 0; i < fonts.size(); i++) {
+            if (dc.getTextWidthInPixels(s, fonts[i]) <= maxW) {
+                return fonts[i];
+            }
+        }
+        return fonts[fonts.size() - 1];
+    }
+
+    // Largest listed font whose label fits a w x h pill (all listed labels when
+    // several buttons share a row and should share a font).
+    function pillFont(dc as Dc, labels as Array<String>, w as Number, h as Number,
+                      fonts as Array<Graphics.FontType>) as Graphics.FontType {
+        for (var i = 0; i < fonts.size(); i++) {
+            var ok = true;
+            for (var j = 0; j < labels.size(); j++) {
+                if (dc.getTextWidthInPixels(labels[j], fonts[i]) > labelRoom(dc, w, h, h / 2, fonts[i])) {
+                    ok = false;
+                }
+            }
+            if (ok) {
+                return fonts[i];
+            }
+        }
+        return fonts[fonts.size() - 1];
+    }
+
     // Same, choosing the label font from the given list (largest that fits).
     function buttonIn(dc as Dc, x as Number, y as Number, w as Number, h as Number, label as String,
                       col as Number, filled as Boolean, fonts as Array<Graphics.FontType>) as Void {
@@ -104,14 +150,33 @@ module Ui {
             dc.setPenWidth(1);
             dc.setColor(TEXT, Graphics.COLOR_TRANSPARENT);
         }
+        var f = pillFont(dc, [label] as Array<String>, w, h, fonts);
+        dc.drawText(x + w / 2, y + h / 2, f, label, CV);
+    }
+
+    // Pill centred at cx whose width follows its label: label width plus the
+    // curved ends and PAD, at least minW, and never wider than the round
+    // screen allows at that height (the font shrinks first). Returns [x, y, w, h].
+    function pill(dc as Dc, cx as Number, y as Number, h as Number, label as String, col as Number,
+                  filled as Boolean, fonts as Array<Graphics.FontType>, minW as Number) as Array<Number> {
+        var room = roomAt(dc, y, y + h);
         var f = fonts[fonts.size() - 1];
         for (var i = 0; i < fonts.size(); i++) {
-            if (dc.getTextWidthInPixels(label, fonts[i]) <= w - 24) {
+            if (dc.getTextWidthInPixels(label, fonts[i]) <= labelRoom(dc, room, h, h / 2, fonts[i])) {
                 f = fonts[i];
                 break;
             }
         }
-        dc.drawText(x + w / 2, y + h / 2, f, label, CV);
+        var tw = dc.getTextWidthInPixels(label, f);
+        var w = tw + (room - labelRoom(dc, room, h, h / 2, f)) + 16;   // + 8 px spare a side
+        if (w < minW) {
+            w = minW;
+        }
+        if (w > room) {
+            w = room;
+        }
+        buttonIn(dc, cx - w / 2, y, w, h, label, col, filled, [f] as Array<Graphics.FontType>);
+        return [cx - w / 2, y, w, h] as Array<Number>;
     }
 
     // Tennis ball: filled circle with two seams.

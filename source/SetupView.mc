@@ -75,11 +75,11 @@ class SetupView extends WatchUi.View {
         }
 
         // Start pill
-        var bw = (w * 0.50).toNumber();
         var bh = (h * 0.145).toNumber();
         var by = (h * 0.74).toNumber();
-        Ui.button(dc, cx - bw / 2, by, bw, bh, "START", Ui.BALL, true);
-        _rects.add([cx - bw / 2 - 10, by - 6, bw + 20, bh + 12] as Array<Number>);
+        var r = Ui.pill(dc, cx, by, bh, "START", Ui.BALL, true,
+                        [Graphics.FONT_SMALL, Graphics.FONT_TINY] as Array<Graphics.FontType>, (w * 0.50).toNumber());
+        _rects.add([r[0] - 10, by - 6, r[2] + 20, bh + 12] as Array<Number>);
         _ids.add(:start);
 
         var ver = WatchUi.loadResource(Rez.Strings.AppVersion) as String;
@@ -203,27 +203,54 @@ class ChoiceView extends WatchUi.View {
             rowH = maxH;
         }
         var y0 = areaTop + (areaBot - areaTop - n * rowH) / 2;
+        var fonts = [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY] as Array<Graphics.FontType>;
+        var hf = Graphics.FONT_XTINY;
         for (var i = 0; i < n; i++) {
             var top = y0 + i * rowH;
             var yc = top + rowH / 2;
-            var rw = Ui.roomAt(dc, top + 3, top + rowH - 3);
+            var bt = top + 3;
+            var bh = rowH - 6;
+            var rad = 16;
+            // The selection box is sized from the measured text (the watch's own
+            // font metrics), so the label never touches or crosses its edge.
+            var room = Ui.roomAt(dc, bt, bt + bh);
+            var lf = fonts[fonts.size() - 1];
+            for (var k = 0; k < fonts.size(); k++) {
+                if (dc.getTextWidthInPixels(_labels[i], fonts[k]) <= Ui.labelRoom(dc, room, bh, rad, fonts[k]) - 8) {
+                    lf = fonts[k];
+                    break;
+                }
+            }
+            var cw = dc.getTextWidthInPixels(_labels[i], lf);
+            if (hints != null) {
+                var hw = dc.getTextWidthInPixels(hints[i], hf);
+                if (hw > cw) {
+                    cw = hw;
+                }
+            }
+            var bw = cw + (room - Ui.labelRoom(dc, room, bh, rad, lf)) + 16;
+            if (bw > room) {
+                bw = room;
+            }
             if (i == _current) {
                 dc.setColor(Ui.BTN_BG, Ui.BTN_BG);
-                dc.fillRoundedRectangle(cx - rw / 2, top + 3, rw, rowH - 6, 16);
+                dc.fillRoundedRectangle(cx - bw / 2, bt, bw, bh, rad);
                 dc.setColor(Ui.BALL, Graphics.COLOR_TRANSPARENT);
                 dc.setPenWidth(3);
-                dc.drawRoundedRectangle(cx - rw / 2, top + 3, rw, rowH - 6, 16);
+                dc.drawRoundedRectangle(cx - bw / 2, bt, bw, bh, rad);
                 dc.setPenWidth(1);
             }
             var col = i == _current ? Ui.BALL : Ui.TEXT;
-            var fonts = [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY] as Array<Graphics.FontType>;
+            dc.setColor(col, Graphics.COLOR_TRANSPARENT);
             if (hints != null) {
-                Ui.text(dc, cx, yc - 15, _labels[i], col, fonts);
-                Ui.text(dc, cx, yc + 16, hints[i], Ui.DIM, [Graphics.FONT_XTINY] as Array<Graphics.FontType>);
+                dc.drawText(cx, yc - 15, lf, _labels[i], Ui.CV);
+                dc.setColor(Ui.DIM, Graphics.COLOR_TRANSPARENT);
+                dc.drawText(cx, yc + 16, hf, hints[i], Ui.CV);
             } else {
-                Ui.text(dc, cx, yc, _labels[i], col, fonts);
+                dc.drawText(cx, yc, lf, _labels[i], Ui.CV);
             }
-            _rects.add([cx - rw / 2, top, rw, rowH] as Array<Number>);
+            // Tap target: the whole row width.
+            _rects.add([cx - room / 2, top, room, rowH] as Array<Number>);
         }
     }
 

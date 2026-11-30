@@ -51,10 +51,9 @@ class SummaryView extends WatchUi.View {
         var gap = 10;
         var bw = (room - gap) / 2;
         // Both buttons of the row in the same font.
-        var row = [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY] as Array<Graphics.FontType>;
-        while (row.size() > 1 && dc.getTextWidthInPixels("Next match", row[0]) > bw - 24) {
-            row = row.slice(1, null);
-        }
+        var row = [Ui.pillFont(dc, ["Next match", "Discard"] as Array<String>, bw, bh,
+                               [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY] as Array<Graphics.FontType>)]
+                  as Array<Graphics.FontType>;
         addButton(dc, cx - gap / 2 - bw, topA, bw, bh, "Next match", Ui.TEXT, false, :next, row);
         addButton(dc, cx + gap / 2, topA, bw, bh, "Discard", Ui.RED, false, :discard, row);
         var topB = topA + bh + 10;

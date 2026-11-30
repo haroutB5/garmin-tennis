@@ -459,3 +459,117 @@ function testOpponentServesFirstIndicator(logger as Logger) as Boolean {
     }
     return ok;
 }
+
+// ---- court diagram: where the server stands and which box is the target ----
+
+// Compare courtServe() with [server, server column, target column, picks].
+function courtIs(logger as Logger, label as String, x as TennisMatch, want as Array<Number>) as Boolean {
+    var got = x.courtServe();
+    var ok = got.size() == 4;
+    for (var i = 0; ok && i < 4; i++) {
+        ok = got[i] == want[i];
+    }
+    if (!ok) {
+        logger.error(label + ": got " + got.toString() + ", want " + want.toString());
+    }
+    return ok;
+}
+
+(:test)
+function testServeColumnsPure(logger as Logger) as Boolean {
+    var L = Tennis.COL_LEFT;
+    var R = Tennis.COL_RIGHT;
+    // Me at the bottom: deuce = my right = screen right. Them at the top,
+    // facing me: their right is screen left.
+    var ok = T.eq(logger, "me deuce", Tennis.serveColumn(T.A, Tennis.SIDE_DEUCE), R);
+    ok = T.eq(logger, "me ad", Tennis.serveColumn(T.A, Tennis.SIDE_AD), L) && ok;
+    ok = T.eq(logger, "them deuce", Tennis.serveColumn(T.B, Tennis.SIDE_DEUCE), L) && ok;
+    ok = T.eq(logger, "them ad", Tennis.serveColumn(T.B, Tennis.SIDE_AD), R) && ok;
+    // The target box is always diagonal (other column).
+    ok = T.eq(logger, "me deuce target", Tennis.targetColumn(T.A, Tennis.SIDE_DEUCE), L) && ok;
+    ok = T.eq(logger, "me ad target", Tennis.targetColumn(T.A, Tennis.SIDE_AD), R) && ok;
+    ok = T.eq(logger, "them deuce target", Tennis.targetColumn(T.B, Tennis.SIDE_DEUCE), R) && ok;
+    ok = T.eq(logger, "them ad target", Tennis.targetColumn(T.B, Tennis.SIDE_AD), L) && ok;
+    return ok;
+}
+
+// Game points with me serving first, through deuce and advantage, then the
+// opponent's service game.
+(:test)
+function testCourtGameMeFirst(logger as Logger) as Boolean {
+    var L = Tennis.COL_LEFT;
+    var R = Tennis.COL_RIGHT;
+    var x = T.m(Tennis.FMT_BO3, Tennis.DEUCE_AD, Tennis.FINAL_FULL, T.A);
+    var ok = courtIs(logger, "0-0", x, [T.A, R, L, 0] as Array<Number>);
+    x.point(T.A);
+    ok = courtIs(logger, "15-0", x, [T.A, L, R, 0] as Array<Number>) && ok;
+    x.point(T.B);
+    ok = courtIs(logger, "15-15", x, [T.A, R, L, 0] as Array<Number>) && ok;
+    x.point(T.A); x.point(T.B);
+    x.point(T.A); x.point(T.B);
+    ok = courtIs(logger, "deuce", x, [T.A, R, L, 0] as Array<Number>) && ok;
+    x.point(T.A);
+    ok = courtIs(logger, "ad me", x, [T.A, L, R, 0] as Array<Number>) && ok;
+    x.point(T.A);                                    // game me: 1-0, them to serve
+    ok = courtIs(logger, "them 0-0", x, [T.B, L, R, 0] as Array<Number>) && ok;
+    x.point(T.A);
+    ok = courtIs(logger, "them 0-15", x, [T.B, R, L, 0] as Array<Number>) && ok;
+    return ok;
+}
+
+// Opponent serving first; golden point and the third deuce of a star-point
+// game hand the side to the receiver.
+(:test)
+function testCourtDecidingPoints(logger as Logger) as Boolean {
+    var L = Tennis.COL_LEFT;
+    var R = Tennis.COL_RIGHT;
+    var x = T.m(Tennis.FMT_BO3, Tennis.DEUCE_GOLDEN, Tennis.FINAL_FULL, T.B);
+    var ok = courtIs(logger, "them first 0-0", x, [T.B, L, R, 0] as Array<Number>);
+    T.pointsFor(x, T.A, 3);
+    T.pointsFor(x, T.B, 3);
+    ok = courtIs(logger, "golden point", x, [T.B, -1, -1, 1] as Array<Number>) && ok;
+
+    var s = T.m(Tennis.FMT_BO3, Tennis.DEUCE_STAR, Tennis.FINAL_FULL, T.A);
+    T.pointsFor(s, T.A, 3);
+    T.pointsFor(s, T.B, 3);                          // deuce 1: advantage rules
+    ok = courtIs(logger, "star deuce 1", s, [T.A, R, L, 0] as Array<Number>) && ok;
+    s.point(T.A); s.point(T.B);                      // deuce 2
+    ok = courtIs(logger, "star deuce 2", s, [T.A, R, L, 0] as Array<Number>) && ok;
+    s.point(T.B); s.point(T.A);                      // deuce 3: star point
+    ok = courtIs(logger, "star point", s, [T.A, -1, -1, 1] as Array<Number>) && ok;
+    return ok;
+}
+
+// Tiebreak: server 1 then 2-2, side by points played, for both first servers.
+// No receiver's pick at 3-3 in a tiebreak.
+(:test)
+function testCourtTiebreakRotation(logger as Logger) as Boolean {
+    var L = Tennis.COL_LEFT;
+    var R = Tennis.COL_RIGHT;
+    // Me first: A(deuce) B(ad) B(deuce) A(ad) A(deuce) B(ad) B(deuce) A(ad)
+    var x = T.m(Tennis.FMT_TB7, Tennis.DEUCE_AD, Tennis.FINAL_FULL, T.A);
+    var wantA = [[T.A, R, L], [T.B, R, L], [T.B, L, R], [T.A, L, R],
+                 [T.A, R, L], [T.B, R, L], [T.B, L, R], [T.A, L, R]];
+    var ok = true;
+    for (var i = 0; i < wantA.size(); i++) {
+        var w = wantA[i] as Array<Number>;
+        ok = courtIs(logger, "tb me-first pt " + i, x, [w[0], w[1], w[2], 0] as Array<Number>) && ok;
+        x.point(i % 2 == 0 ? T.A : T.B);
+    }
+    // Them first: B(deuce) A(ad) A(deuce) B(ad) B(deuce) A(ad)
+    var y = T.m(Tennis.FMT_TB10, Tennis.DEUCE_GOLDEN, Tennis.FINAL_FULL, T.B);
+    var wantB = [[T.B, L, R], [T.A, L, R], [T.A, R, L], [T.B, R, L], [T.B, L, R], [T.A, L, R]];
+    for (var i = 0; i < wantB.size(); i++) {
+        var w = wantB[i] as Array<Number>;
+        ok = courtIs(logger, "tb them-first pt " + i, y, [w[0], w[1], w[2], 0] as Array<Number>) && ok;
+        y.point(i % 2 == 0 ? T.A : T.B);
+    }
+    // 3-3 in a tiebreak with the golden-point rule: still a normal serve.
+    ok = T.eq(logger, "tb 3-3 no pick", y.courtServe()[3], 0) && ok;
+    // Set tiebreak at 6-6 (me served game 1, so I start it): deuce side.
+    var z = T.m(Tennis.FMT_BO3, Tennis.DEUCE_AD, Tennis.FINAL_FULL, T.A);
+    T.alternateGames(z, 6);
+    ok = T.eq(logger, "6-6 in tiebreak", z.inTb, true) && ok;
+    ok = courtIs(logger, "set tb pt 0", z, [T.A, R, L, 0] as Array<Number>) && ok;
+    return ok;
+}

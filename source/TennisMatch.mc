@@ -41,6 +41,28 @@ module Tennis {
     const SIDE_DEUCE = 0;     // serve from the right half of the server's baseline
     const SIDE_AD = 1;        // serve from the left half
 
+    // Screen columns of the court diagram. The watch always shows the court
+    // from my end: me at the bottom, them at the top (the same halves I tap).
+    const COL_LEFT = 0;
+    const COL_RIGHT = 1;
+
+    // Screen column the server stands in behind their baseline. Deuce is the
+    // server's own right: screen-right for me at the bottom, screen-left for
+    // them at the top (they face me). The ad side is the other one.
+    function serveColumn(server as Number, side as Number) as Number {
+        var right = side == SIDE_DEUCE;
+        if (server == OPP) {
+            right = !right;
+        }
+        return right ? COL_RIGHT : COL_LEFT;
+    }
+
+    // Screen column of the service box the serve must land in (the diagonal
+    // one, in the receiver's half).
+    function targetColumn(server as Number, side as Number) as Number {
+        return 1 - serveColumn(server, side);
+    }
+
     const MAX_UNDO = 50;
 
     // History entry layout: [gamesMe, gamesOpp, tbMe, tbOpp, kind,
@@ -351,6 +373,17 @@ class TennisMatch {
     // Side the next point is served from: deuce (right) after an even number of points.
     function serveSide() as Number {
         return ((pts[0] + pts[1]) % 2 == 0) ? Tennis.SIDE_DEUCE : Tennis.SIDE_AD;
+    }
+
+    // Court diagram for the next point: [server, server's screen column,
+    // target box column, 1 when the receiver picks the side (golden/star
+    // point: then both columns are open and the two column values are -1)].
+    function courtServe() as Array<Number> {
+        if (isDecidingPoint()) {
+            return [server, -1, -1, 1] as Array<Number>;
+        }
+        var side = serveSide();
+        return [server, Tennis.serveColumn(server, side), Tennis.targetColumn(server, side), 0] as Array<Number>;
     }
 
     function setNumber() as Number {
