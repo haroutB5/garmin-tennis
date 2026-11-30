@@ -27,13 +27,23 @@ Besides best-of-3/5/unlimited sets, it has two standalone tiebreak formats:
 Screen: big white points on black, top half = them (orange), bottom half = me
 (cyan). In set formats the games of the current set sit in the coloured box
 beside the points; in a standalone tiebreak the same place shows the name.
-**One serve indicator:** the yellow ball beside the server's points, with the
-court side under it (DEUCE / AD; PICK on a golden or star point, where the
-receiver chooses). The middle band has the completed sets (columns: them on
-top, me below, the set winner in colour), the match time (the only timer;
-red while paused) and heart rate. The header shows SET n / DEUCE /
-ADVANTAGE / GOLDEN POINT / STAR POINT / TIEBREAK / CHANGE ENDS, and the
-footer shows the time of day.
+
+**Court (where to serve from):** on the right is a top-down court, seen from
+your end: them at the top, you at the bottom, net across the middle (the same
+halves you tap). The server is the yellow ball behind their baseline, on the
+side they serve from, and the service box the serve must land in (the
+diagonal one) is filled. The server's backcourt says **DEUCE** or **AD**.
+Deuce is the server's own right: screen-right when you serve, screen-left
+when they serve (they face you). In games the side follows the points played
+(even = deuce); in a tiebreak the server goes 1 then 2-2 and the side
+alternates every point. On a **golden or star point** the receiver chooses:
+both of their boxes are outlined, the ball waits in the middle and their
+backcourt says **PICK**.
+
+The middle band has the completed sets (columns: them on top, me below, the
+set winner in colour) and the match time (the only timer; red while paused).
+The header shows SET n / DEUCE / ADVANTAGE / GOLDEN POINT / STAR POINT /
+TIEBREAK / CHANGE ENDS, and the footer heart rate and the time of day.
 
 ## Setup and who serves
 
@@ -43,10 +53,15 @@ Setup is one screen with only the options that apply:
 * **Deciding set** (best of 3/5 only): Full set, or Super tiebreak (first to 10, win by 2) instead of the last set
 * **Deuce rule** (set formats only): Advantage · Golden point · Star point
 
-Tap a row to change it (all choices fit on one screen) and **START** (the green
+Tap a row to change it (all choices fit on one screen; the selected choice's
+box is sized from the measured text, so it fits the watch's own fonts) and **START** (the green
 button or the START key) to continue. Then **Who serves first?**: tap the top
 half (them) or the bottom half (me), the same halves you score with, or **Coin
-toss** in the middle to let the watch pick. The match starts straight after.
+toss** in the middle. The coin flips (spins and arcs for about 1.3 s), lands on
+ME or THEM with a short buzz, and shows **YOU SERVE** / **THEY SERVE** with two
+buttons: **START** begins the match with that server, **RE-TOSS** flips again.
+Nothing starts until you tap START (or press the START key); BACK goes back to
+the picker.
 Until the first point you can still change it with START → **Swap server**.
 **Next match** asks again. The format choices are remembered between matches.
 
@@ -115,7 +130,8 @@ round-screen helpers that keep text and buttons inside the circle.
 
 ## Known gaps
 
-* 0.1.0 has been used on a real Venu 3; the 0.2.0 screens are checked in the simulator only so far. Worth checking on the watch: the custom setup screen and pickers, the server picker taps, and outdoor readability.
+* 0.2.0 was used on a real Venu 3 (private beta); the 0.3.0 changes (court, coin toss, measured selection boxes) are checked in the simulator only so far. Box widths now come from the watch's own text measurements, so the real-device font width is covered, but the court's readability outdoors is worth a look.
+* The court is always drawn from your end (you at the bottom), whatever end you are physically at; it does not flip at change of ends.
 * Big digits use a vector font (`RobotoCondensedBold` if the watch has it, else regular Roboto, which is what the simulator shows).
 * Singles only: no doubles server rotation. No break-point or set-point indicators.
 * A deciding full set always uses a 7-point tiebreak at 6-6. Advantage final sets and the Grand Slam 10-point tiebreak at 6-6 aren't options.
