@@ -57,11 +57,13 @@ Tap a row to change it (all choices fit on one screen; the selected choice's
 box is sized from the measured text, so it fits the watch's own fonts) and **START** (the green
 button or the START key) to continue. Then **Who serves first?**: tap the top
 half (them) or the bottom half (me), the same halves you score with, or **Coin
-toss** in the middle. The coin flips (spins and arcs for about 1.3 s), lands on
-ME or THEM with a short buzz, and shows **YOU SERVE** / **THEY SERVE** with two
-buttons: **START** begins the match with that server, **RE-TOSS** flips again.
-Nothing starts until you tap START (or press the START key); BACK goes back to
-the picker.
+toss** in the middle. The coin flips (spins and arcs for about 1.3 s) and lands
+on **HEADS** (gold, H) or **TAILS** (silver, T) with a short buzz. You agree
+between you what the call means, then **Who serves?** shows the same halves
+again with the result in the middle: one tap on THEM (top) or ME (bottom)
+starts the match with that server, **RE-TOSS** flips again, and BACK goes back
+to the picker. (The result shows big for about a second first; a tap or the
+START key skips straight to Who serves?.)
 Until the first point you can still change it with START → **Swap server**.
 **Next match** asks again. The format choices are remembered between matches.
 
@@ -130,7 +132,7 @@ round-screen helpers that keep text and buttons inside the circle.
 
 ## Known gaps
 
-* 0.2.0 was used on a real Venu 3 (private beta); the 0.3.0 changes (court, coin toss, measured selection boxes) are checked in the simulator only so far. Box widths now come from the watch's own text measurements, so the real-device font width is covered, but the court's readability outdoors is worth a look.
+* 0.2.0 was used on a real Venu 3 (private beta); 0.3.0 is on the beta; the 0.3.1 coin toss (HEADS/TAILS, then Who serves?) is checked in the simulator only so far. Box widths now come from the watch's own text measurements, so the real-device font width is covered, but the court's readability outdoors is worth a look.
 * The court is always drawn from your end (you at the bottom), whatever end you are physically at; it does not flip at change of ends.
 * Big digits use a vector font (`RobotoCondensedBold` if the watch has it, else regular Roboto, which is what the simulator shows).
 * Singles only: no doubles server rotation. No break-point or set-point indicators.
