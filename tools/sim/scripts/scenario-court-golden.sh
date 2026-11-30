@@ -1,4 +1,4 @@
-# 0.3.0: pickers (selection boxes), coin toss (flip, landed, re-toss), and the
+# 0.3.0/0.3.1: pickers (selection boxes), coin toss (flip, HEADS/TAILS, who serves, re-toss), and the
 # court in a best-of-3 golden-point match: me serving deuce/ad, them serving,
 # a golden point (receiver picks) and a set tiebreak.
 shot 01-setup
@@ -17,12 +17,13 @@ wtap 227 369 2               # START -> who serves first?
 shot 05-serve-picker
 wtap 227 227 0.45            # COIN TOSS
 shot 06-coin-mid-flip
-sleep 1.6
+sleep 1.15
 shot 07-coin-landed
-wtap 313 340 0.3             # RE-TOSS
+sleep 1.5                    # -> "Who serves?"
+wtap 227 264 0.3             # RE-TOSS
 shot 08-retoss-mid-flip
-sleep 1.8
-shot 09-retoss-landed
+sleep 2.8
+shot 09-retoss-who-serves
 back_btn 1.2                 # back to the picker
 shot 10-serve-picker-again
 wtap 227 340 2               # bottom half: ME serves

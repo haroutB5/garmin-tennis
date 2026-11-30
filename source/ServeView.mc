@@ -8,22 +8,29 @@ import Toybox.WatchUi;
 
 // "Who serves first?" after the format is chosen (and before a Next match).
 // The halves match the scoring screen: tap the top half (THEM) or the bottom
-// half (ME). COIN TOSS in the middle flips a coin (it spins up and lands on
-// ME or THEM, with a short buzz); the result waits for START or RE-TOSS, so
-// the match only begins when you say so. BACK from the result returns here.
+// half (ME). COIN TOSS in the middle flips a coin that lands on HEADS or
+// TAILS (short buzz); the players settle between them what that means, then
+// "Who serves?" asks again with the same halves (one tap starts the match)
+// and a RE-TOSS button. BACK from any coin screen returns to the picker.
 class ServeView extends WatchUi.View {
     const BAND = 44;            // half height of the coin-toss band
+    const BAND2 = 78;           // half height of the result band on "Who serves?"
     const FLIP_MS = 1300;       // coin in the air
+    const SHOW_MS = 1200;       // landed coin shown big before "Who serves?"
     const FRAME_MS = 50;        // the shortest timer the watch allows
 
     const M_PICK = 0;           // halves + COIN TOSS
     const M_FLIP = 1;           // coin in the air
-    const M_LANDED = 2;         // result + START / RE-TOSS
+    const M_LANDED = 2;         // coin landed, HEADS / TAILS shown big
+    const M_CHOOSE = 3;         // "Who serves?": halves + result + RE-TOSS
+
+    const HEADS = 0;
+    const TAILS = 1;
 
     // null: a new match from the setup screen; else the next match of this activity.
     var next as MatchController?;
     hidden var _mode as Number = 0;
-    hidden var _toss as Number = -1;    // coin result (Tennis.ME / OPP)
+    hidden var _toss as Number = -1;    // coin result (HEADS / TAILS)
     hidden var _turns as Number = 8;    // half turns in the air (parity decides the start face)
     hidden var _t0 as Number = 0;
     hidden var _timer as Timer.Timer?;
@@ -47,6 +54,8 @@ class ServeView extends WatchUi.View {
         _ids = [] as Array<Symbol>;
         if (_mode == M_PICK) {
             drawPicker(dc);
+        } else if (_mode == M_CHOOSE) {
+            drawChooser(dc);
         } else {
             drawCoinScreen(dc);
         }
@@ -133,52 +142,98 @@ class ServeView extends WatchUi.View {
         dc.fillEllipse(cx, base + r + 12, sh, 6);
         drawCoin(dc, cx, base - lift, sx, r, face);
 
-        var yRes = (h * 0.60).toNumber();
+        var yRes = (h * 0.64).toNumber();
         if (_mode == M_FLIP) {
             Ui.text(dc, cx, yRes, "Flipping...", Ui.DIM, [Graphics.FONT_SMALL, Graphics.FONT_TINY] as Array<Graphics.FontType>);
             return;
         }
-        Ui.text(dc, cx, yRes, _toss == Tennis.ME ? "YOU SERVE" : "THEY SERVE",
-                _toss == Tennis.ME ? Ui.ME_C : Ui.OPP_C,
-                [Graphics.FONT_MEDIUM, Graphics.FONT_SMALL] as Array<Graphics.FontType>);
-
-        // START | RE-TOSS, same font, widths from the measured labels.
-        var bh = (h * 0.13).toNumber();
-        var by = (h * 0.685).toNumber();
-        var gap = 12;
-        var room = Ui.roomAt(dc, by, by + bh);
-        var bw = (room - gap) / 2;
-        var f = Ui.pillFont(dc, ["START", "RE-TOSS"] as Array<String>, bw, bh,
-                            [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY] as Array<Graphics.FontType>);
-        var fa = [f] as Array<Graphics.FontType>;
-        Ui.buttonIn(dc, cx - gap / 2 - bw, by, bw, bh, "START", Ui.BALL, true, fa);
-        Ui.buttonIn(dc, cx + gap / 2, by, bw, bh, "RE-TOSS", Ui.TEXT, false, fa);
-        _rects.add([cx - gap / 2 - bw, by - 6, bw, bh + 12] as Array<Number>);
-        _ids.add(:start);
-        _rects.add([cx + gap / 2, by - 6, bw, bh + 12] as Array<Number>);
-        _ids.add(:retoss);
-
-        Ui.text(dc, cx, (h * 0.895).toNumber(), "BACK = choose", Ui.DIM, [Graphics.FONT_XTINY] as Array<Graphics.FontType>);
+        Ui.text(dc, cx, yRes, faceName(_toss), faceColor(_toss),
+                [Graphics.FONT_LARGE, Graphics.FONT_MEDIUM, Graphics.FONT_SMALL] as Array<Graphics.FontType>);
+        Ui.text(dc, cx, (h * 0.80).toNumber(), "Next: who serves?", Ui.DIM,
+                [Graphics.FONT_TINY, Graphics.FONT_XTINY] as Array<Graphics.FontType>);
     }
 
-    // Coin seen edge-on to face-on: gold rim, coloured face (cyan ME / orange
-    // THEM) and the name once it is wide enough to read.
-    hidden function drawCoin(dc as Dc, x as Number, y as Number, sx as Number, r as Number, who as Number) as Void {
-        dc.setColor(0xB8860B, 0xB8860B);
+    // "Who serves?" after the coin: the same halves as the picker (top THEM,
+    // bottom ME, one tap starts the match), the result in the middle band
+    // (small coin + HEADS / TAILS) and RE-TOSS under it.
+    hidden function drawChooser(dc as Dc) as Void {
+        var w = dc.getWidth();
+        var h = dc.getHeight();
+        var cx = w / 2;
+        var cy = h / 2;
+        dc.setColor(Ui.OPP_BG, Ui.BG);
+        dc.fillRectangle(0, 0, w, cy - BAND2);
+        dc.setColor(Ui.ME_BG, Ui.BG);
+        dc.fillRectangle(0, cy + BAND2, w, h - cy - BAND2);
+
+        Ui.text(dc, cx, (h * 0.12).toNumber(), "WHO SERVES?", Ui.TEXT,
+                [Graphics.FONT_TINY, Graphics.FONT_XTINY] as Array<Graphics.FontType>);
+        var big = [Graphics.FONT_LARGE, Graphics.FONT_MEDIUM] as Array<Graphics.FontType>;
+        var yOpp = (h * 0.245).toNumber();
+        drawSide(dc, cx, yOpp, "THEM", Ui.OPP_C, big);
+        drawSide(dc, cx, h - yOpp, "ME", Ui.ME_C, big);
+
+        // Result row: coin then the word, centred as a group.
+        var yr = cy - 32;
+        var cr = 24;
+        var gap = 12;
+        var name = faceName(_toss);
+        var room = Ui.roomAt(dc, yr - cr, yr + cr) - 2 * cr - gap;
+        var f = Ui.fontFor(dc, name, [Graphics.FONT_MEDIUM, Graphics.FONT_SMALL, Graphics.FONT_TINY] as Array<Graphics.FontType>, room);
+        var tw = dc.getTextWidthInPixels(name, f);
+        var x0 = cx - (2 * cr + gap + tw) / 2;
+        drawCoin(dc, x0 + cr, yr, cr, cr, _toss);
+        dc.setColor(faceColor(_toss), Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x0 + 2 * cr + gap + tw / 2, yr, f, name, Ui.CV);
+
+        var bh = 46;
+        var by = cy + 14;
+        var rc = Ui.pill(dc, cx, by, bh, "RE-TOSS", Ui.TEXT, false,
+                         [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY] as Array<Graphics.FontType>,
+                         (w * 0.40).toNumber());
+        _rects.add([rc[0], rc[1] - 6, rc[2], rc[3] + 12] as Array<Number>);
+        _ids.add(:retoss);
+    }
+
+    function faceName(f as Number) as String {
+        return f == HEADS ? "HEADS" : "TAILS";
+    }
+
+    // Gold heads, silver tails: neither the ME cyan nor the THEM orange, the
+    // coin does not pick a side by itself.
+    function faceColor(f as Number) as Number {
+        return f == HEADS ? 0xFFC531 : 0xC9D1D9;
+    }
+
+    // Coin seen edge-on to face-on (sx: half width, r: half height): rim,
+    // face in the side's colour with an inner ring, and its letter (H / T)
+    // once the face is wide enough to read it.
+    hidden function drawCoin(dc as Dc, x as Number, y as Number, sx as Number, r as Number, side as Number) as Void {
+        var rim = side == HEADS ? 0xA87400 : 0x6E7781;
+        var ink = side == HEADS ? 0x4A3200 : 0x23292F;
+        var edge = r > 40 ? 6 : 3;
+        dc.setColor(rim, rim);
         dc.fillEllipse(x, y, sx, r);
-        var fx = sx - 6;
+        var fx = sx - edge;
         if (fx > 1) {
-            var col = who == Tennis.ME ? Ui.ME_C : Ui.OPP_C;
+            var col = faceColor(side);
             dc.setColor(col, col);
-            dc.fillEllipse(x, y, fx, r - 6);
+            dc.fillEllipse(x, y, fx, r - edge);
         }
-        // The name only where it fits inside the face (narrow while edge-on).
-        var name = who == Tennis.ME ? "ME" : "THEM";
-        var fonts = [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY] as Array<Graphics.FontType>;
+        if (fx > 10 && r > 40) {
+            dc.setColor(rim, Graphics.COLOR_TRANSPARENT);
+            dc.setPenWidth(2);
+            dc.drawEllipse(x, y, fx - 6, r - edge - 6);
+            dc.setPenWidth(1);
+        }
+        var letter = side == HEADS ? "H" : "T";
+        var fonts = [Graphics.FONT_LARGE, Graphics.FONT_MEDIUM, Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY] as Array<Graphics.FontType>;
+        var pad = r > 40 ? 16 : 6;
         for (var i = 0; i < fonts.size(); i++) {
-            if (dc.getTextWidthInPixels(name, fonts[i]) <= 2 * fx - 18) {
-                dc.setColor(Ui.BG, Graphics.COLOR_TRANSPARENT);
-                dc.drawText(x, y, fonts[i], name, Ui.CV);
+            if (dc.getTextWidthInPixels(letter, fonts[i]) <= 2 * fx - pad
+                && Ui.glyphHalf(dc, fonts[i]) * 2 <= 2 * (r - edge) - pad) {
+                dc.setColor(ink, Graphics.COLOR_TRANSPARENT);
+                dc.drawText(x, y, fonts[i], letter, Ui.CV);
                 break;
             }
         }
@@ -186,23 +241,33 @@ class ServeView extends WatchUi.View {
 
     // ---- input ---------------------------------------------------------------
 
-    // Picker tap: OPP / ME / coin (-1); -2 when not on the picker.
+    // Picker or "Who serves?" tap on a half: OPP / ME; -1 the middle band;
+    // -2 when no half is showing.
     function zone(y as Number) as Number {
-        if (_mode != M_PICK || _done) {
+        if (_done || (_mode != M_PICK && _mode != M_CHOOSE)) {
             return -2;
         }
+        var band = _mode == M_PICK ? BAND : BAND2;
         var cy = System.getDeviceSettings().screenHeight / 2;
-        if (y < cy - BAND) {
+        if (y < cy - band) {
             return Tennis.OPP;
         }
-        if (y > cy + BAND) {
+        if (y > cy + band) {
             return Tennis.ME;
         }
         return -1;
     }
 
+    function isFlipping() as Boolean {
+        return _mode == M_FLIP;
+    }
+
     function isLanded() as Boolean {
         return _mode == M_LANDED;
+    }
+
+    function isChoosing() as Boolean {
+        return _mode == M_CHOOSE;
     }
 
     function isPicking() as Boolean {
@@ -227,32 +292,47 @@ class ServeView extends WatchUi.View {
             return;
         }
         Math.srand(System.getTimer());
-        _toss = Math.rand() % 2 == 0 ? Tennis.ME : Tennis.OPP;
+        _toss = Math.rand() % 2 == 0 ? HEADS : TAILS;
         _turns = 8 + Math.rand() % 2;
         _t0 = System.getTimer();
         _mode = M_FLIP;
-        stopTimer();
-        var t = new Timer.Timer();
-        t.start(method(:frame), FRAME_MS, true);
-        _timer = t;
+        restartTimer();
         WatchUi.requestUpdate();
     }
 
     function frame() as Void {
-        if (_mode == M_FLIP && System.getTimer() - _t0 >= FLIP_MS) {
-            stopTimer();
+        var dt = System.getTimer() - _t0;
+        if (_mode == M_FLIP && dt >= FLIP_MS) {
             _mode = M_LANDED;
+            _t0 = System.getTimer();
             if (Attention has :vibrate) {
                 try {
                     Attention.vibrate([new Attention.VibeProfile(70, 120)] as Array<Attention.VibeProfile>);
                 } catch (e) {
                 }
             }
+            // Nothing moves while the result shows: one wake-up to go on.
+            stopTimer();
+            var t = new Timer.Timer();
+            t.start(method(:frame), SHOW_MS, false);
+            _timer = t;
+        } else if (_mode == M_LANDED) {
+            showChooser();
+            return;
         }
         WatchUi.requestUpdate();
     }
 
-    // BACK from the coin screen: to the picker.
+    // Landed coin -> "Who serves?" (after SHOW_MS, or at once on a tap).
+    function showChooser() as Void {
+        if (_mode == M_LANDED) {
+            stopTimer();
+            _mode = M_CHOOSE;
+            WatchUi.requestUpdate();
+        }
+    }
+
+    // BACK from the coin: to the picker.
     function backToPicker() as Void {
         stopTimer();
         _mode = M_PICK;
@@ -260,10 +340,11 @@ class ServeView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
-    function startTossed() as Void {
-        if (_mode == M_LANDED) {
-            start(_toss, _toss == Tennis.ME ? "Coin toss: you serve" : "Coin toss: they serve");
-        }
+    hidden function restartTimer() as Void {
+        stopTimer();
+        var t = new Timer.Timer();
+        t.start(method(:frame), FRAME_MS, true);
+        _timer = t;
     }
 
     hidden function stopTimer() as Void {
@@ -302,17 +383,19 @@ class ServeDelegate extends WatchUi.BehaviorDelegate {
 
     function onTap(evt as WatchUi.ClickEvent) as Boolean {
         var xy = evt.getCoordinates();
+        if (_v.isFlipping()) {
+            return true;
+        }
         if (_v.isLanded()) {
-            var id = _v.hit(xy[0], xy[1]);
-            if (id == :start) {
-                _v.startTossed();
-            } else if (id == :retoss) {
-                _v.toss();
-            }
+            _v.showChooser();
+            return true;
+        }
+        if (_v.isChoosing() && _v.hit(xy[0], xy[1]) == :retoss) {
+            _v.toss();
             return true;
         }
         var z = _v.zone(xy[1]);
-        if (z == -1) {
+        if (z == -1 && _v.isPicking()) {
             _v.toss();
         } else if (z >= 0) {
             _v.start(z, null);
@@ -320,10 +403,10 @@ class ServeDelegate extends WatchUi.BehaviorDelegate {
         return true;
     }
 
-    // START key on the result: begin with the tossed server.
+    // START key on the landed coin: straight on to "Who serves?".
     function onKey(evt as WatchUi.KeyEvent) as Boolean {
         if (evt.getKey() == WatchUi.KEY_ENTER) {
-            _v.startTossed();
+            _v.showChooser();
             return true;
         }
         return false;
