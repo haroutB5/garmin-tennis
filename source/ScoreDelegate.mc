@@ -13,7 +13,7 @@ class ScoreDelegate extends WatchUi.BehaviorDelegate {
 
     hidden var _c as MatchController;
     hidden var _v as ScoreView;
-    hidden var _last as Number = -100000;
+    hidden var _last as Number? = null;
 
     function initialize(c as MatchController, v as ScoreView) {
         BehaviorDelegate.initialize();
@@ -23,29 +23,37 @@ class ScoreDelegate extends WatchUi.BehaviorDelegate {
 
     function onTap(evt as WatchUi.ClickEvent) as Boolean {
         var now = System.getTimer();
-        if (now - _last < DEBOUNCE_MS) {
-            return true;
+        var last = _last;
+        if (last != null) {
+            var dt = now - last;
+            if (dt >= 0 && dt < DEBOUNCE_MS) {
+                return true;
+            }
         }
         if (_c.paused) {
             _v.toast("Paused: START", 1500);
             return true;
         }
         var xy = evt.getCoordinates();
-        var cy = System.getDeviceSettings().screenHeight / 2;
+        var sh = System.getDeviceSettings().screenHeight;
+        var cy = sh / 2;
+        var band = Ui.deadBand(sh);
         var y = xy[1];
         var who;
-        if (y < cy - Ui.DEAD_BAND) {
+        if (y < cy - band) {
             who = Tennis.OPP;
-        } else if (y > cy + Ui.DEAD_BAND) {
+        } else if (y > cy + band) {
             who = Tennis.ME;
         } else {
             return true;
         }
         _last = now;
         var ev = _c.point(who);
-        _v.flash(who);
         if ((ev & Tennis.EV_MATCH) != 0) {
+            _c.pause();
             showSummary(_c);
+        } else {
+            _v.flash(who);
         }
         return true;
     }

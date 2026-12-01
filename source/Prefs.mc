@@ -25,9 +25,14 @@ module Prefs {
         }
     }
 
-    function format() as Number { return get(K_FORMAT, Tennis.FMT_BO3); }
-    function deuce() as Number { return get(K_DEUCE, Tennis.DEUCE_AD); }
-    function finalSet() as Number { return get(K_FINAL, Tennis.FINAL_FULL); }
+    function getClamped(key as String, dflt as Number, count as Number) as Number {
+        var v = get(key, dflt);
+        return (v >= 0 && v < count) ? v : dflt;
+    }
+
+    function format() as Number { return getClamped(K_FORMAT, Tennis.FMT_BO3, Tennis.FMT_COUNT); }
+    function deuce() as Number { return getClamped(K_DEUCE, Tennis.DEUCE_AD, Tennis.DEUCE_COUNT); }
+    function finalSet() as Number { return getClamped(K_FINAL, Tennis.FINAL_FULL, 2); }
 
     function isSetFormat(fmt as Number) as Boolean {
         return fmt == Tennis.FMT_BO3 || fmt == Tennis.FMT_BO5 || fmt == Tennis.FMT_UNLIMITED;
@@ -51,7 +56,7 @@ module Prefs {
     }
 
     function deuceHint(d as Number) as String {
-        return ["Win by 2 after 40-40", "40-40: next point wins", "2 advantages, then decider"][d] as String;
+        return ["Win by 2 after 40-40", "40-40: next point wins", "2 ads, then decider"][d] as String;
     }
 
     function finalLabel(f as Number) as String {

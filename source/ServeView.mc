@@ -13,11 +13,17 @@ import Toybox.WatchUi;
 // "Who serves?" asks again with the same halves (one tap starts the match)
 // and a RE-TOSS button. BACK from any coin screen returns to the picker.
 class ServeView extends WatchUi.View {
-    const BAND = 44;            // half height of the coin-toss band
-    const BAND2 = 78;           // half height of the result band on "Who serves?"
     const FLIP_MS = 1300;       // coin in the air
     const SHOW_MS = 1200;       // landed coin shown big before "Who serves?"
     const FRAME_MS = 50;        // the shortest timer the watch allows
+
+    hidden function band1(h as Number) as Number {
+        return (h * 0.097).toNumber();
+    }
+
+    hidden function band2(h as Number) as Number {
+        return (h * 0.172).toNumber();
+    }
 
     const M_PICK = 0;           // halves + COIN TOSS
     const M_FLIP = 1;           // coin in the air
@@ -66,10 +72,11 @@ class ServeView extends WatchUi.View {
         var h = dc.getHeight();
         var cx = w / 2;
         var cy = h / 2;
+        var b1 = band1(h);
         dc.setColor(Ui.OPP_BG, Ui.BG);
-        dc.fillRectangle(0, 0, w, cy - BAND);
+        dc.fillRectangle(0, 0, w, cy - b1);
         dc.setColor(Ui.ME_BG, Ui.BG);
-        dc.fillRectangle(0, cy + BAND, w, h - cy - BAND);
+        dc.fillRectangle(0, cy + b1, w, h - cy - b1);
 
         var fonts = [Graphics.FONT_TINY, Graphics.FONT_XTINY] as Array<Graphics.FontType>;
         Ui.text(dc, cx, (h * 0.13).toNumber(), "WHO SERVES FIRST?", Ui.TEXT, fonts);
@@ -79,7 +86,7 @@ class ServeView extends WatchUi.View {
         drawSide(dc, cx, yOpp, "THEM", Ui.OPP_C, big);
         drawSide(dc, cx, h - yOpp, "ME", Ui.ME_C, big);
 
-        var bh = BAND * 2 - 20;
+        var bh = b1 * 2 - (h * 0.044).toNumber();
         Ui.pill(dc, cx, cy - bh / 2, bh, "COIN TOSS", Ui.BALL, false,
                 [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY] as Array<Graphics.FontType>,
                 (w * 0.56).toNumber());
@@ -161,22 +168,25 @@ class ServeView extends WatchUi.View {
         var h = dc.getHeight();
         var cx = w / 2;
         var cy = h / 2;
+        var b2 = band2(h);
         dc.setColor(Ui.OPP_BG, Ui.BG);
-        dc.fillRectangle(0, 0, w, cy - BAND2);
+        dc.fillRectangle(0, 0, w, cy - b2);
         dc.setColor(Ui.ME_BG, Ui.BG);
-        dc.fillRectangle(0, cy + BAND2, w, h - cy - BAND2);
+        dc.fillRectangle(0, cy + b2, w, h - cy - b2);
 
-        Ui.text(dc, cx, (h * 0.12).toNumber(), "WHO SERVES?", Ui.TEXT,
+        Ui.text(dc, cx, (h * 0.115).toNumber(), "WHO SERVES?", Ui.TEXT,
                 [Graphics.FONT_TINY, Graphics.FONT_XTINY] as Array<Graphics.FontType>);
-        var big = [Graphics.FONT_LARGE, Graphics.FONT_MEDIUM] as Array<Graphics.FontType>;
-        var yOpp = (h * 0.245).toNumber();
+        var big = (h >= 420)
+            ? ([Graphics.FONT_LARGE, Graphics.FONT_MEDIUM] as Array<Graphics.FontType>)
+            : ([Graphics.FONT_MEDIUM, Graphics.FONT_SMALL] as Array<Graphics.FontType>);
+        var yOpp = (h * 0.24).toNumber();
         drawSide(dc, cx, yOpp, "THEM", Ui.OPP_C, big);
         drawSide(dc, cx, h - yOpp, "ME", Ui.ME_C, big);
 
         // Result row: coin then the word, centred as a group.
-        var yr = cy - 32;
-        var cr = 24;
-        var gap = 12;
+        var yr = cy - (h * 0.070).toNumber();
+        var cr = (h * 0.053).toNumber();
+        var gap = (h * 0.026).toNumber();
         var name = faceName(_toss);
         var room = Ui.roomAt(dc, yr - cr, yr + cr) - 2 * cr - gap;
         var f = Ui.fontFor(dc, name, [Graphics.FONT_MEDIUM, Graphics.FONT_SMALL, Graphics.FONT_TINY] as Array<Graphics.FontType>, room);
@@ -186,8 +196,8 @@ class ServeView extends WatchUi.View {
         dc.setColor(faceColor(_toss), Graphics.COLOR_TRANSPARENT);
         dc.drawText(x0 + 2 * cr + gap + tw / 2, yr, f, name, Ui.CV);
 
-        var bh = 46;
-        var by = cy + 14;
+        var bh = (h * 0.101).toNumber();
+        var by = cy + (h * 0.031).toNumber();
         var rc = Ui.pill(dc, cx, by, bh, "RE-TOSS", Ui.TEXT, false,
                          [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY] as Array<Graphics.FontType>,
                          (w * 0.40).toNumber());
@@ -247,8 +257,9 @@ class ServeView extends WatchUi.View {
         if (_done || (_mode != M_PICK && _mode != M_CHOOSE)) {
             return -2;
         }
-        var band = _mode == M_PICK ? BAND : BAND2;
-        var cy = System.getDeviceSettings().screenHeight / 2;
+        var sh = System.getDeviceSettings().screenHeight;
+        var band = _mode == M_PICK ? band1(sh) : band2(sh);
+        var cy = sh / 2;
         if (y < cy - band) {
             return Tennis.OPP;
         }

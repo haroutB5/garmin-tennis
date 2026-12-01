@@ -573,3 +573,45 @@ function testCourtTiebreakRotation(logger as Logger) as Boolean {
     ok = courtIs(logger, "set tb pt 0", z, [T.A, R, L, 0] as Array<Number>) && ok;
     return ok;
 }
+
+(:test)
+function testAllScoresEdgeCases(logger as Logger) as Boolean {
+    // Unfinished standalone TB7 includes live tiebreak score.
+    var c1 = new MatchController(Tennis.FMT_TB7, Tennis.DEUCE_AD, Tennis.FINAL_FULL, T.A);
+    c1.point(T.A); c1.point(T.A); c1.point(T.B);
+    var ok = T.eq(logger, "unfinished tb7", c1.allScores(), "[2-1]*");
+
+    // Unfinished super tiebreak in Bo3 includes completed sets + live super TB.
+    var c2 = new MatchController(Tennis.FMT_BO3, Tennis.DEUCE_AD, Tennis.FINAL_SUPER_TB, T.A);
+    T.bagel(c2.match, T.A);
+    T.bagel(c2.match, T.B);
+    c2.point(T.A); c2.point(T.B); c2.point(T.B);
+    ok = T.eq(logger, "unfinished super tb", c2.allScores(), "6-0 0-6 [1-2]*") && ok;
+
+    // Next match with 0 games played does not leave a trailing " | ".
+    var c3 = new MatchController(Tennis.FMT_TB7, Tennis.DEUCE_AD, Tennis.FINAL_FULL, T.A);
+    for (var i = 0; i < 7; i++) {
+        c3.point(T.A);
+    }
+    ok = T.eq(logger, "match 1 done", c3.allScores(), "[7-0]") && ok;
+    c3.nextMatch(T.B);
+    ok = T.eq(logger, "match 2 empty no trailing pipe", c3.allScores(), "[7-0]") && ok;
+    c3.point(T.B); c3.point(T.A);
+    ok = T.eq(logger, "match 2 live tb", c3.allScores(), "[7-0] | [1-1]*") && ok;
+    return ok;
+}
+
+(:test)
+function testPrefsBoundsClamping(logger as Logger) as Boolean {
+    Prefs.put(Prefs.K_FORMAT, 99);
+    Prefs.put(Prefs.K_DEUCE, -5);
+    Prefs.put(Prefs.K_FINAL, 7);
+    var ok = T.eq(logger, "format clamped", Prefs.format(), Tennis.FMT_BO3);
+    ok = T.eq(logger, "deuce clamped", Prefs.deuce(), Tennis.DEUCE_AD) && ok;
+    ok = T.eq(logger, "final clamped", Prefs.finalSet(), Tennis.FINAL_FULL) && ok;
+    // Restore valid defaults
+    Prefs.put(Prefs.K_FORMAT, Tennis.FMT_BO3);
+    Prefs.put(Prefs.K_DEUCE, Tennis.DEUCE_AD);
+    Prefs.put(Prefs.K_FINAL, Tennis.FINAL_FULL);
+    return ok;
+}

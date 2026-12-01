@@ -27,7 +27,6 @@ class MatchController {
     hidden var _accum as Number = 0;
     hidden var _resumedAt as Number = 0;
     hidden var _matchStart as Number = 0;
-    hidden var _setStarts as Array<Number> = [0] as Array<Number>;
     var matchEndMs as Number = -1;
 
     // FIT developer fields
@@ -165,11 +164,19 @@ class MatchController {
 
     function allScores() as String {
         var cur = match.scoreString();
-        if (!match.over && (match.games[0] + match.games[1] > 0)) {
-            cur += (cur.length() > 0 ? " " : "") + match.games[0].toString() + "-" + match.games[1].toString() + "*";
+        if (!match.over) {
+            var standalone = match.format == Tennis.FMT_TB7 || match.format == Tennis.FMT_TB10;
+            if ((standalone || match.isSuperTb()) && (match.pts[0] + match.pts[1] > 0)) {
+                cur += (cur.length() > 0 ? " " : "") + "[" + match.pts[0].toString() + "-" + match.pts[1].toString() + "]*";
+            } else if (match.games[0] + match.games[1] > 0) {
+                cur += (cur.length() > 0 ? " " : "") + match.games[0].toString() + "-" + match.games[1].toString() + "*";
+            }
         }
         if (_prevScores.length() == 0) {
             return cur;
+        }
+        if (cur.length() == 0) {
+            return _prevScores;
         }
         return _prevScores + " | " + cur;
     }
@@ -258,7 +265,6 @@ class MatchController {
         match = new TennisMatch(_fmt, _deuce, _final, _first);
         _lapsAdded = 0;
         _matchStart = clockMs();
-        _setStarts = [_matchStart] as Array<Number>;
         matchEndMs = -1;
         resume();
         writeFields();
@@ -295,13 +301,6 @@ class MatchController {
     }
 
     hidden function afterChange() as Void {
-        var n = match.history.size() + 1;
-        while (_setStarts.size() > n) {
-            _setStarts = _setStarts.slice(0, _setStarts.size() - 1);
-        }
-        while (_setStarts.size() < n) {
-            _setStarts.add(clockMs());
-        }
         if (match.over) {
             if (matchEndMs < 0) {
                 matchEndMs = clockMs();
@@ -346,19 +345,6 @@ class MatchController {
     function matchMs() as Number {
         var end = matchEndMs >= 0 ? matchEndMs : clockMs();
         return end - _matchStart;
-    }
-
-    function setMs() as Number {
-        return clockMs() - _setStarts[_setStarts.size() - 1];
-    }
-
-    // Duration of completed set i (0-based) of this match.
-    function setDurationMs(i as Number) as Number {
-        if (i + 1 < _setStarts.size()) {
-            return _setStarts[i + 1] - _setStarts[i];
-        }
-        var end = matchEndMs >= 0 ? matchEndMs : clockMs();
-        return end - _setStarts[i];
     }
 
     static function fmtTime(ms as Number) as String {

@@ -22,7 +22,12 @@ module Ui {
 
     const CV = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
     const MARGIN = 14;        // px kept clear of the round edge
-    const DEAD_BAND = 32;     // scoring screen: px either side of the centre line that do not score
+
+    // Scoring screen: px either side of the centre line that do not score
+    // (32 px on Venu 3 454x454, 27 px on Venu 3S 390x390).
+    function deadBand(h as Number) as Number {
+        return (h * 0.0705).toNumber();
+    }
 
     // Width available on the round screen for a strip between y0 and y1
     // (the narrower end counts), minus MARGIN on both sides.
@@ -35,7 +40,8 @@ module Ui {
         if (dy >= r) {
             return 0;
         }
-        return (2 * Math.sqrt(r * r - dy * dy)).toNumber() - 2 * MARGIN;
+        var w = (2 * Math.sqrt(r * r - dy * dy)).toNumber() - 2 * MARGIN;
+        return w > 0 ? w : 0;
     }
 
     // Vertical extent of the glyphs of a font drawn VCENTERed (the font box

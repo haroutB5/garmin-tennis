@@ -11,5 +11,6 @@
         <fitField id="7" displayInChart="false" displayInActivitySummary="true" sortOrder="7" precision="0" dataLabel="@Strings.FitSrvPts" unitLabel="@Strings.UnitPts"/>
         <fitField id="8" displayInChart="false" displayInActivitySummary="true" sortOrder="8" precision="0" dataLabel="@Strings.FitRetWon" unitLabel="@Strings.UnitPts"/>
         <fitField id="9" displayInChart="false" displayInActivitySummary="true" sortOrder="9" precision="0" dataLabel="@Strings.FitRetPts" unitLabel="@Strings.UnitPts"/>
+        <fitField id="10" displayInChart="false" displayInActivitySummary="true" sortOrder="10" dataLabel="@Strings.FitScore" unitLabel="@Strings.UnitNone"/>
     </fitContributions>
 </resources>

@@ -99,10 +99,10 @@ class SummaryView extends WatchUi.View {
             cols.add([e[0], e[1], e[Tennis.H_KIND], e[Tennis.H_TB_ME], e[Tennis.H_TB_OPP]] as Array<Number>);
         }
         if (!m.over && (m.games[0] + m.games[1] + m.pts[0] + m.pts[1]) > 0) {
-            // Unfinished set (match ended from the menu)
+            // Unfinished set (match ended from the menu): negative kind keeps both rows white.
             var standalone = m.format == Tennis.FMT_TB7 || m.format == Tennis.FMT_TB10;
             if (standalone || m.isSuperTb()) {
-                cols.add([0, 0, Tennis.KIND_MATCH_TB, m.pts[0], m.pts[1]] as Array<Number>);
+                cols.add([0, 0, -2, m.pts[0], m.pts[1]] as Array<Number>);
             } else {
                 cols.add([m.games[0], m.games[1], -1, 0, 0] as Array<Number>);
             }
@@ -114,7 +114,15 @@ class SummaryView extends WatchUi.View {
         var nf = Graphics.FONT_MEDIUM;
         var colW = n > 3 ? 50 : 62;
         var labelW = dc.getTextWidthInPixels("THEM", Graphics.FONT_XTINY) + 16;
-        var total = labelW + (n > 0 ? n : 1) * colW;
+        var cnt = n > 0 ? n : 1;
+        var avail = Ui.roomAt(dc, yOpp - 22, yMe + 22);
+        if (labelW + cnt * colW + 16 > avail && cnt > 0) {
+            colW = (avail - labelW - 16) / cnt;
+            if (colW < 42) {
+                nf = Graphics.FONT_SMALL;
+            }
+        }
+        var total = labelW + cnt * colW;
         var x0 = cx - total / 2;
         dc.setColor(Ui.OPP_C, Graphics.COLOR_TRANSPARENT);
         dc.drawText(x0 + labelW - 16, yOpp, Graphics.FONT_XTINY, "THEM", Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
@@ -132,7 +140,7 @@ class SummaryView extends WatchUi.View {
             var pm = c[0];
             var po = c[1];
             var kind = c[2];
-            if (kind == Tennis.KIND_MATCH_TB) {
+            if (kind == Tennis.KIND_MATCH_TB || kind == -2) {
                 pm = c[3];
                 po = c[4];
             }
@@ -221,11 +229,12 @@ class SummaryDelegate extends WatchUi.BehaviorDelegate {
 // the START menu on top of the summary (fromMenu true: that menu is popped first).
 function finishAction(c as MatchController, id as Symbol, fromMenu as Boolean) as Void {
     if (id == :save) {
+        var wasRec = c.recording;
         var ok = c.save();
         if (fromMenu) {
             WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
         }
-        backToSetup(ok ? "Saved" : "Not saved");
+        backToSetup(wasRec ? (ok ? "Saved" : "Not saved") : "Done");
     } else if (id == :discard) {
         var d = new WatchUi.Menu2({:title => "Discard?"});
         d.addItem(new WatchUi.MenuItem("No, keep it", null, :no, null));

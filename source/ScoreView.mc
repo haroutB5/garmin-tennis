@@ -12,9 +12,11 @@ import Toybox.WatchUi;
 // the footer heart rate and the time of day.
 class ScoreView extends WatchUi.View {
     hidden var _c as MatchController;
-    hidden var _timer as Timer.Timer?;
+    hidden var _timer as Timer.Timer? = null;
+    hidden var _fxTimer as Timer.Timer? = null;
     hidden var _big as Graphics.FontType? = null;
     hidden var _mid as Graphics.FontType? = null;
+    hidden var _sml as Graphics.FontType? = null;
     hidden var _flashSide as Number = -1;
     hidden var _flashUntil as Number = 0;
     hidden var _toast as String? = null;
@@ -28,17 +30,22 @@ class ScoreView extends WatchUi.View {
     function onLayout(dc as Dc) as Void {
         var h = dc.getHeight();
         if (Graphics has :getVectorFont) {
+            var faces = ["RobotoCondensedBold", "RobotoBold", "RobotoRegular", "YantramanavRegular"] as Array<String>;
             var f = Graphics.getVectorFont({
-                :face => ["RobotoCondensedBold", "RobotoBold", "RobotoRegular", "YantramanavRegular"],
+                :face => faces,
                 :size => (h * 0.33).toNumber()
             });
             if (f != null) {
                 _big = f;
             }
-            // Smaller size for labels too wide for the column (AD, 10+).
+            // Smaller sizes for labels too wide for the column (AD, 10+, Venu 3S).
             _mid = Graphics.getVectorFont({
-                :face => ["RobotoCondensedBold", "RobotoBold", "RobotoRegular", "YantramanavRegular"],
+                :face => faces,
                 :size => (h * 0.27).toNumber()
+            });
+            _sml = Graphics.getVectorFont({
+                :face => faces,
+                :size => (h * 0.22).toNumber()
             });
         }
     }
@@ -47,6 +54,7 @@ class ScoreView extends WatchUi.View {
         var t = new Timer.Timer();
         t.start(method(:tick), 1000, true);
         _timer = t;
+        scheduleFx();
     }
 
     function onHide() as Void {
@@ -55,26 +63,80 @@ class ScoreView extends WatchUi.View {
             t.stop();
         }
         _timer = null;
+        stopFxTimer();
     }
 
     function tick() as Void {
         WatchUi.requestUpdate();
     }
 
+    function fxTick() as Void {
+        var now = System.getTimer();
+        if (_flashSide >= 0 && (_flashUntil - now) <= 0) {
+            _flashSide = -1;
+        }
+        if (_toast != null && (_toastUntil - now) <= 0) {
+            _toast = null;
+        }
+        stopFxTimer();
+        scheduleFx();
+        WatchUi.requestUpdate();
+    }
+
+    hidden function stopFxTimer() as Void {
+        var t = _fxTimer;
+        if (t != null) {
+            t.stop();
+        }
+        _fxTimer = null;
+    }
+
+    // Reuse a single one-shot timer for flash and toast expiry so total active
+    // timers never exceed 2 (Connect IQ allows at most 3 per app).
+    hidden function scheduleFx() as Void {
+        stopFxTimer();
+        var now = System.getTimer();
+        var wait = -1;
+        if (_flashSide >= 0) {
+            var d = _flashUntil - now;
+            if (d > 0) {
+                wait = d + 20;
+            } else {
+                _flashSide = -1;
+            }
+        }
+        if (_toast != null) {
+            var d = _toastUntil - now;
+            if (d > 0) {
+                if (wait < 0 || d + 50 < wait) {
+                    wait = d + 50;
+                }
+            } else {
+                _toast = null;
+            }
+        }
+        if (wait > 0) {
+            if (wait < 50) {
+                wait = 50;
+            }
+            var t = new Timer.Timer();
+            t.start(method(:fxTick), wait, false);
+            _fxTimer = t;
+        }
+    }
+
     function flash(side as Number) as Void {
         _flashSide = side;
         _flashUntil = System.getTimer() + 300;
+        scheduleFx();
         WatchUi.requestUpdate();
-        var t = new Timer.Timer();
-        t.start(method(:tick), 320, false);
     }
 
     function toast(msg as String, ms as Number) as Void {
         _toast = msg;
         _toastUntil = System.getTimer() + ms;
+        scheduleFx();
         WatchUi.requestUpdate();
-        var t = new Timer.Timer();
-        t.start(method(:tick), ms + 50, false);
     }
 
     function onUpdate(dc as Dc) as Void {
@@ -82,7 +144,7 @@ class ScoreView extends WatchUi.View {
         var h = dc.getHeight();
         var cx = w / 2;
         var cy = h / 2;
-        var band = Ui.DEAD_BAND;
+        var band = Ui.deadBand(h);
         var m = _c.match;
         var now = System.getTimer();
 
@@ -90,7 +152,7 @@ class ScoreView extends WatchUi.View {
         dc.clear();
 
         // Tap feedback: tint the half that just scored.
-        if (_flashSide >= 0 && now < _flashUntil) {
+        if (_flashSide >= 0 && (_flashUntil - now) > 0) {
             dc.setColor(Ui.FLASH, Ui.FLASH);
             if (_flashSide == Tennis.OPP) {
                 dc.fillRectangle(0, 0, w, cy - band);
@@ -111,22 +173,29 @@ class ScoreView extends WatchUi.View {
         var ch = (h * 0.48).toNumber();
         var x0 = (w * 0.778).toNumber() - cw / 2;
         var y0 = cy - ch / 2;
-        drawCourt(dc, x0, y0, cw, ch, m);
+        drawCourt(dc, x0, y0, cw, ch, h, m);
 
         // Points, big, centred between the games box and the court.
         var gx = (w * 0.21).toNumber();
-        // Both rows share one size: the smaller one when either label (15,
-        // 30, 40, AD, 10+) would come closer than ~22 px to the box or court.
-        var pl = gx + 37 + 22;
-        var pr = x0 - 22;
-        var px = (gx + 37 + x0) / 2;
+        var boxSz = (h * 0.163).toNumber();
+        var halfBox = boxSz / 2;
+        var pad = (w * 0.048).toNumber();
+        // Both rows share one size: step down when either label (15, 30, 40,
+        // AD, 10+) would encroach on the box or court.
+        var pl = gx + halfBox + pad;
+        var pr = x0 - pad;
+        var px = (gx + halfBox + x0) / 2;
         var lo = m.pointLabel(Tennis.OPP);
         var lm = m.pointLabel(Tennis.ME);
         var pf = _big;
-        var mf = _mid;
-        if (pf != null && mf != null &&
-            (dc.getTextWidthInPixels(lo, pf) > pr - pl || dc.getTextWidthInPixels(lm, pf) > pr - pl)) {
-            pf = mf;
+        var maxPw = pr - pl;
+        if (pf != null && _mid != null &&
+            (dc.getTextWidthInPixels(lo, pf) > maxPw || dc.getTextWidthInPixels(lm, pf) > maxPw)) {
+            pf = _mid;
+        }
+        if (pf != null && _sml != null &&
+            (dc.getTextWidthInPixels(lo, pf) > maxPw || dc.getTextWidthInPixels(lm, pf) > maxPw)) {
+            pf = _sml;
         }
         drawPoints(dc, px, rowOpp, lo, pf);
         drawPoints(dc, px, rowMe, lm, pf);
@@ -137,8 +206,8 @@ class ScoreView extends WatchUi.View {
             Ui.text(dc, gx, rowOpp, "THEM", Ui.OPP_C, [Graphics.FONT_SMALL, Graphics.FONT_TINY] as Array<Graphics.FontType>);
             Ui.text(dc, gx, rowMe, "ME", Ui.ME_C, [Graphics.FONT_SMALL, Graphics.FONT_TINY] as Array<Graphics.FontType>);
         } else {
-            drawGames(dc, gx, rowOpp, m.games[Tennis.OPP], "THEM", Ui.OPP_C, true);
-            drawGames(dc, gx, rowMe, m.games[Tennis.ME], "ME", Ui.ME_C, false);
+            drawGames(dc, gx, rowOpp, boxSz, h, m.games[Tennis.OPP], "THEM", Ui.OPP_C, true);
+            drawGames(dc, gx, rowMe, boxSz, h, m.games[Tennis.ME], "ME", Ui.ME_C, false);
         }
 
         // Centre band, left of the court: completed sets | match time
@@ -157,8 +226,13 @@ class ScoreView extends WatchUi.View {
             drawSets(dc, (w * 0.30).toNumber(), cy, m);
         }
         dc.setColor(_c.paused ? Ui.RED : Ui.TEXT, Graphics.COLOR_TRANSPARENT);
-        var tx = ((w * 0.31).toNumber() + bandR) / 2 + 6;
-        dc.drawText(tx, cy, Graphics.FONT_SMALL, MatchController.fmtTime(_c.matchMs()), Ui.CV);
+        var timeL = (w * 0.31).toNumber();
+        var tx = (timeL + bandR) / 2 + 6;
+        var timeStr = MatchController.fmtTime(_c.matchMs());
+        var tf = Ui.fontFor(dc, timeStr,
+                            [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY] as Array<Graphics.FontType>,
+                            bandR - timeL - 8);
+        dc.drawText(tx, cy, tf, timeStr, Ui.CV);
 
         // Footer: heart rate and time of day (the match time is in the band).
         var foot = Ui.timeOfDay();
@@ -168,7 +242,7 @@ class ScoreView extends WatchUi.View {
         drawFooter(dc, cx, h - (h * 0.09).toNumber(), foot);
 
         var t = _toast;
-        if (t != null && now < _toastUntil) {
+        if (t != null && (_toastUntil - now) > 0) {
             var tw = dc.getTextWidthInPixels(t, Graphics.FONT_SMALL) + 40;
             dc.setColor(0x333333, 0x333333);
             dc.fillRoundedRectangle(cx - tw / 2, cy - 30, tw, 60, 14);
@@ -222,17 +296,23 @@ class ScoreView extends WatchUi.View {
         }
     }
 
-    hidden function drawGames(dc as Dc, x as Number, y as Number, g as Number, who as String, col as Number, labelAbove as Boolean) as Void {
-        var bw = 74;
-        var bh = 74;
+    hidden function drawGames(dc as Dc, x as Number, y as Number, boxSz as Number, h as Number,
+                              g as Number, who as String, col as Number, labelAbove as Boolean) as Void {
+        var bw = boxSz;
+        var bh = boxSz;
         dc.setColor(col, Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth(3);
         dc.drawRoundedRectangle(x - bw / 2, y - bh / 2, bw, bh, 12);
         dc.setPenWidth(1);
         dc.setColor(Ui.TEXT, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x, y, Graphics.FONT_NUMBER_MEDIUM, g.toString(), Ui.CV);
+        var nf = Graphics.FONT_NUMBER_MEDIUM;
+        if (Ui.glyphHalf(dc, nf) * 2 > bh - 10) {
+            nf = Graphics.FONT_NUMBER_MILD;
+        }
+        dc.drawText(x, y, nf, g.toString(), Ui.CV);
         // Name label outside the box, nudged inwards where the edge is close.
-        var ly = labelAbove ? y - bh / 2 - 17 : y + bh / 2 + 17;
+        var lOff = bh / 2 + (h * 0.037).toNumber();
+        var ly = labelAbove ? y - lOff : y + lOff;
         Ui.text(dc, x + 10, ly, who, col, [Graphics.FONT_XTINY] as Array<Graphics.FontType>);
     }
 
@@ -243,7 +323,7 @@ class ScoreView extends WatchUi.View {
     // star point the receiver picks: both their boxes are outlined, the ball
     // waits in the middle and the receiver's backcourt says PICK.
     hidden function drawCourt(dc as Dc, x0 as Number, y0 as Number, cw as Number, ch as Number,
-                              m as TennisMatch) as Void {
+                              h as Number, m as TennisMatch) as Void {
         var x1 = x0 + cw;
         var y1 = y0 + ch;
         var xm = x0 + cw / 2;
@@ -303,8 +383,9 @@ class ScoreView extends WatchUi.View {
         var picks = cs[3] == 1;
         var q = cw / 4;
         var bxs = picks ? xm : (cs[1] == Tennis.COL_LEFT ? x0 + q : x1 - q);
-        var bys = top ? y0 - 15 : y1 + 15;
-        Ui.ball(dc, bxs, bys, 11);
+        var br = (h * 0.024).toNumber();
+        var bys = top ? y0 - br - 4 : y1 + br + 4;
+        Ui.ball(dc, bxs, bys, br);
         var srvBack = top ? (y0 + yst) / 2 : (ysb + y1) / 2;
         var rcvBack = top ? (ysb + y1) / 2 : (y0 + yst) / 2;
         if (picks) {

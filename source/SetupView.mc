@@ -196,8 +196,8 @@ class ChoiceView extends WatchUi.View {
         var n = _labels.size();
         var hints = _hints;
         var areaTop = (h * 0.20).toNumber();
-        // Plain lists stop higher so the last row is not squeezed by the round edge.
-        var areaBot = (h * (hints != null ? 0.90 : 0.87)).toNumber();
+        // Stop high enough that the last row is not squeezed by the round edge.
+        var areaBot = (h * 0.87).toNumber();
         var rowH = (areaBot - areaTop) / n;
         var maxH = (h * (hints != null ? 0.19 : 0.15)).toNumber();
         if (rowH > maxH) {
@@ -206,6 +206,7 @@ class ChoiceView extends WatchUi.View {
         var y0 = areaTop + (areaBot - areaTop - n * rowH) / 2;
         var fonts = [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY] as Array<Graphics.FontType>;
         var hf = Graphics.FONT_XTINY;
+        var dy = (rowH * 0.21).toNumber();
         for (var i = 0; i < n; i++) {
             var top = y0 + i * rowH;
             var yc = top + rowH / 2;
@@ -244,9 +245,9 @@ class ChoiceView extends WatchUi.View {
             var col = i == _current ? Ui.BALL : Ui.TEXT;
             dc.setColor(col, Graphics.COLOR_TRANSPARENT);
             if (hints != null) {
-                dc.drawText(cx, yc - 15, lf, _labels[i], Ui.CV);
+                dc.drawText(cx, yc - dy, lf, _labels[i], Ui.CV);
                 dc.setColor(Ui.DIM, Graphics.COLOR_TRANSPARENT);
-                dc.drawText(cx, yc + 16, hf, hints[i], Ui.CV);
+                dc.drawText(cx, yc + dy + 1, hf, hints[i], Ui.CV);
             } else {
                 dc.drawText(cx, yc, lf, _labels[i], Ui.CV);
             }
