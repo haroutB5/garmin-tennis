@@ -3,6 +3,7 @@ import Toybox.ActivityRecording;
 import Toybox.Attention;
 import Toybox.FitContributor;
 import Toybox.Lang;
+import Toybox.Position;
 import Toybox.Sensor;
 import Toybox.System;
 
@@ -58,6 +59,7 @@ class MatchController {
             Sensor.setEnabledSensors([Sensor.SENSOR_HEARTRATE] as Array<Sensor.SensorType>);
         } catch (e) {
         }
+        startGps();
         if (!(Toybox has :ActivityRecording)) {
             return;
         }
@@ -76,6 +78,36 @@ class MatchController {
             _session = null;
             recording = false;
         }
+    }
+
+    // GPS on for the whole match so the recording gets real distance and speed.
+    hidden var _gpsOn as Boolean = false;
+
+    hidden function startGps() as Void {
+        if (_gpsOn || !(Toybox has :Position)) {
+            return;
+        }
+        try {
+            Position.enableLocationEvents(Position.LOCATION_CONTINUOUS, method(:onPosition));
+            _gpsOn = true;
+        } catch (e) {
+            _gpsOn = false;
+        }
+    }
+
+    function stopGps() as Void {
+        if (!_gpsOn) {
+            return;
+        }
+        _gpsOn = false;
+        try {
+            Position.enableLocationEvents(Position.LOCATION_DISABLE, method(:onPosition));
+        } catch (e) {
+        }
+    }
+
+    // The session reads positions itself; the callback only keeps the stream alive.
+    function onPosition(info as Position.Info) as Void {
     }
 
     // Tennis where the firmware knows it; otherwise a generic activity.
@@ -214,6 +246,7 @@ class MatchController {
     }
 
     hidden function finish(keep as Boolean) as Boolean {
+        stopGps();
         var s = _session;
         _session = null;
         recording = false;

@@ -18,6 +18,7 @@ class RallyTallyApp extends Application.AppBase {
         var c = controller;
         if (c != null) {
             c.saveIfRecording();
+            c.stopGps();
         }
     }
 
