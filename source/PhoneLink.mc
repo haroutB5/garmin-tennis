@@ -385,7 +385,7 @@ class PhoneLink {
                     bg = Call.AMBER_BG;
                     ink = 0x000000;
                     lines = ["CHECK", "YOUR END"] as Array<String>;
-                    detail = Auto.reasonWord(aw[1]) + ": not scored";
+                    detail = "not scored";
                     top = "LINECALL";
                 }
                 bottom = "CHECK YOUR END";

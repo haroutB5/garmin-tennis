@@ -99,6 +99,10 @@ match; a new match reminds you (*Auto: camera end*) and the footer says
 * Points are scored only on the score screen, not while paused, and not from
   a message more than 10 s old.
 
+Simulator screenshots (`docs/screenshots/auto/`, from `scenario-autoscore.sh`):
+an OUT scored for ME, a double bounce for THEM, a tap after an award, a tap
+that moves the point, CHECK YOUR END, and an award after a manual tap.
+
 ![calls](docs/calls-sheet.png)
 
 ## Setup and who serves
