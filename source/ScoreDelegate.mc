@@ -22,6 +22,8 @@ class ScoreDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onTap(evt as WatchUi.ClickEvent) as Boolean {
+        // A LineCall call on screen: the tap still scores and hides it.
+        phoneLink().dismiss();
         var now = System.getTimer();
         var last = _last;
         if (last != null) {
@@ -59,6 +61,7 @@ class ScoreDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onBack() as Boolean {
+        phoneLink().dismiss();
         if (!_c.undo()) {
             _v.toast("Nothing to undo", 1500);
         } else {

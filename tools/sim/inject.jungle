@@ -1,0 +1,6 @@
+# Simulator build with injected LineCall messages (see tools/sim/inject/SimInject.mc):
+#   monkeyc -f tools/sim/inject.jungle ...   (tools/sim/build-inject.sh)
+project.manifest = ../../manifest.xml
+base.sourcePath = ../../source;inject
+base.resourcePath = ../../resources
+base.excludeAnnotations = no_inject

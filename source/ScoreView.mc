@@ -67,6 +67,7 @@ class ScoreView extends WatchUi.View {
     }
 
     function tick() as Void {
+        simInjectTick();
         WatchUi.requestUpdate();
     }
 
@@ -249,6 +250,7 @@ class ScoreView extends WatchUi.View {
             dc.setColor(Ui.TEXT, Graphics.COLOR_TRANSPARENT);
             dc.drawText(cx, cy, Graphics.FONT_SMALL, t, Ui.CV);
         }
+        phoneLink().draw(dc);   // a LineCall call on top (PhoneLink.mc)
     }
 
     hidden function drawHeader(dc as Dc, cx as Number, y as Number, m as TennisMatch, standalone as Boolean) as Void {

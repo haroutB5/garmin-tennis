@@ -84,6 +84,7 @@ class SetupView extends WatchUi.View {
 
         var ver = WatchUi.loadResource(Rez.Strings.AppVersion) as String;
         Ui.text(dc, cx, (h * 0.935).toNumber(), "v" + ver, Ui.LINE, [Graphics.FONT_XTINY] as Array<Graphics.FontType>);
+        phoneLink().draw(dc);   // a LineCall call on top (PhoneLink.mc)
     }
 
     function hit(x as Number, y as Number) as Symbol? {
@@ -105,6 +106,10 @@ class SetupDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onTap(evt as WatchUi.ClickEvent) as Boolean {
+        // A LineCall call on screen: the first tap only hides it.
+        if (phoneLink().consumeTap()) {
+            return true;
+        }
         var xy = evt.getCoordinates();
         var id = _v.hit(xy[0], xy[1]);
         if (id == :start) {
@@ -254,6 +259,7 @@ class ChoiceView extends WatchUi.View {
             // Tap target: the whole row width.
             _rects.add([cx - room / 2, top, room, rowH] as Array<Number>);
         }
+        phoneLink().draw(dc);   // a LineCall call on top (PhoneLink.mc)
     }
 
     function hit(x as Number, y as Number) as Number {
@@ -277,6 +283,10 @@ class ChoiceDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onTap(evt as WatchUi.ClickEvent) as Boolean {
+        // A LineCall call on screen: the first tap only hides it.
+        if (phoneLink().consumeTap()) {
+            return true;
+        }
         var xy = evt.getCoordinates();
         var i = _v.hit(xy[0], xy[1]);
         if (i >= 0) {

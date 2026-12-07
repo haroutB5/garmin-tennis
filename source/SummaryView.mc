@@ -63,6 +63,7 @@ class SummaryView extends WatchUi.View {
 
         Ui.text(dc, cx, topB + bh + (h * 0.048).toNumber(), m.over ? "BACK = undo" : "BACK = resume",
                 Ui.DIM, [Graphics.FONT_XTINY] as Array<Graphics.FontType>);
+        phoneLink().draw(dc);   // a LineCall call on top (PhoneLink.mc)
     }
 
     hidden function addButton(dc as Dc, x as Number, y as Number, w as Number, h as Number, label as String,
@@ -179,6 +180,10 @@ class SummaryDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onTap(evt as WatchUi.ClickEvent) as Boolean {
+        // A LineCall call on screen: the first tap only hides it.
+        if (phoneLink().consumeTap()) {
+            return true;
+        }
         var xy = evt.getCoordinates();
         var id = _v.hit(xy[0], xy[1]);
         if (id != null) {

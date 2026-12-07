@@ -65,6 +65,7 @@ class ServeView extends WatchUi.View {
         } else {
             drawCoinScreen(dc);
         }
+        phoneLink().draw(dc);   // a LineCall call on top (PhoneLink.mc)
     }
 
     hidden function drawPicker(dc as Dc) as Void {
@@ -393,6 +394,10 @@ class ServeDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onTap(evt as WatchUi.ClickEvent) as Boolean {
+        // A LineCall call on screen: the first tap only hides it.
+        if (phoneLink().consumeTap()) {
+            return true;
+        }
         var xy = evt.getCoordinates();
         if (_v.isFlipping()) {
             return true;

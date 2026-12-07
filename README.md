@@ -45,6 +45,28 @@ set winner in colour) and the match time (the only timer; red while paused).
 The header shows SET n / DEUCE / ADVANTAGE / GOLDEN POINT / STAR POINT /
 TIEBREAK / CHANGE ENDS, and the footer heart rate and the time of day.
 
+## Line calls from LineCall (0.5.0)
+
+With the **LineCall** phone app (Android, a phone on a tripod that calls the
+lines) and Garmin Connect on the same phone, each call LineCall makes shows up
+on the watch while Rally Tally is open:
+
+* **OUT** and **FAULT**: one long strong buzz, the screen turns **red** with the
+  word and how far out (e.g. *34 cm out*), and *1st serve* / *2nd serve* on top for serves.
+* **DOUBLE FAULT**: two long buzzes, red.
+* **CLOSE** (too near the line for LineCall to call): two short buzzes, **amber**.
+* **IN** only if *Also send IN* is on in LineCall: one short buzz, green.
+* It stays 2.5 s, then the score is back. A tap on a half still scores (and hides
+  it); BACK still undoes. On the setup, coin and summary screens the first tap only hides it.
+* Calls that waited more than 20 s (sent while Rally Tally was closed) are dropped.
+* *Send test call* in LineCall (Settings > Garmin watch) shows **TEST CALL / OUT**.
+
+Nothing is scored automatically: LineCall does not know who hit the ball, and a
+fault is not a point. Message format: `source/PhoneLink.mc` (and
+`watch/WatchProtocol.kt` in linecall-android).
+
+![calls](docs/calls-sheet.png)
+
 ## Setup and who serves
 
 Setup is one screen with only the options that apply:
@@ -106,6 +128,8 @@ Until the first point you can still change it with START → **Swap server**.
 ./test.sh                  # builds with --unit-test, runs all (:test) in the venu3 simulator
 tools/sim/run-sim.sh bin/rallytally-venu3.prg venu3 tools/sim/out/bo3  tools/sim/scripts/scenario-bo3.sh
 tools/sim/run-sim.sh bin/rallytally-venu3.prg venu3 tools/sim/out/tb10 tools/sim/scripts/scenario-tb10.sh
+# LineCall calls without a phone: a build that injects calls on a schedule (tools/sim/inject/)
+tools/sim/build-inject.sh && tools/sim/run-sim.sh bin/rallytally-inject-venu3.prg venu3 tools/sim/out/calls tools/sim/scripts/scenario-calls.sh
 ```
 
 The simulator runs headless in Docker (`ciq-sim:ubuntu2204`, Xvfb, built from
@@ -131,6 +155,8 @@ round-screen helpers that keep text and buttons inside the circle.
 6. To update, repeat steps 1-4 (the file is overwritten). To remove, delete `GARMIN/APPS/RallyTally.prg`.
 
 ## Known gaps
+
+* LineCall calls (0.5.0) are checked in the simulator (injected calls, and LineCall's debug build over the simulator's ADB bridge); the real phone-to-watch time over Bluetooth is not measured yet. The watch must have Rally Tally open, and Garmin Connect must be running on the phone. Calls show over the setup, coin, score and summary screens; over the match menu the watch only buzzes.
 
 * 0.2.0 was used on a real Venu 3 (private beta); 0.3.0 is on the beta; the 0.3.1 coin toss (HEADS/TAILS, then Who serves?) is checked in the simulator only so far. Box widths now come from the watch's own text measurements, so the real-device font width is covered, but the court's readability outdoors is worth a look.
 * The court is always drawn from your end (you at the bottom), whatever end you are physically at; it does not flip at change of ends.
