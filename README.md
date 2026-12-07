@@ -130,7 +130,16 @@ tools/sim/run-sim.sh bin/rallytally-venu3.prg venu3 tools/sim/out/bo3  tools/sim
 tools/sim/run-sim.sh bin/rallytally-venu3.prg venu3 tools/sim/out/tb10 tools/sim/scripts/scenario-tb10.sh
 # LineCall calls without a phone: a build that injects calls on a schedule (tools/sim/inject/)
 tools/sim/build-inject.sh && tools/sim/run-sim.sh bin/rallytally-inject-venu3.prg venu3 tools/sim/out/calls tools/sim/scripts/scenario-calls.sh
+# The real LineCall app on an Android emulator (debug build with -PwatchTethered=true) over the simulator's ADB bridge
+adb forward tcp:7381 tcp:7381
+NET=host tools/sim/run-sim.sh bin/rallytally-venu3.prg venu3 tools/sim/out/bridge tools/sim/scripts/bridge-linecall.sh
+#   then in LineCall: Settings > Garmin watch > Send test call (or open linecall-debug://watch-test)
 ```
+
+End to end on 7 Dec 2026 (LineCall debug on an Android 16 emulator, this build in
+the simulator): six "Send test call" presses, six OUT overlays on the watch, none lost
+or doubled; the phone's write to the watch's log varied by 120 ms between calls
+(`docs/screenshots/calls/42-real-linecall-test-call.png`).
 
 The simulator runs headless in Docker (`ciq-sim:ubuntu2204`, Xvfb, built from
 `tools/sim/Dockerfile`). Scenario scripts drive it with `xdotool` (`me N`,
