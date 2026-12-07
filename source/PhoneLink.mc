@@ -22,12 +22,19 @@ import Toybox.WatchUi;
 // The watch buzzes (OUT/FAULT long and strong, DOUBLE FAULT two long, CLOSE two
 // short, IN one short) and the open screen shows the call full-screen for
 // SHOW_MS. Scoring taps and BACK still work while it shows: they dismiss it.
+//
+// 0.6.0, auto scoring (AutoScore.mc): a call may also carry p (the end that
+// won the point), r (why) and e (the server's end), and a message with t
+// "point" awards a point without a call (a double bounce). With LineCall
+// scoring on (match menu) the point is scored on the score screen and shown
+// for Auto.SHOW_MS with "BACK = UNDO". Older LineCall builds send none of it.
 module Call {
     const IN = 0;
     const OUT = 1;
     const FAULT = 2;
     const DOUBLE_FAULT = 3;
     const CLOSE = 4;
+    const POINT = 5;     // a point awarded without a call (shown, never parsed)
 
     const SHOW_MS = 2500;
     const STALE_S = 20;
@@ -101,6 +108,8 @@ module Call {
             return "DOUBLE FAULT";
         } else if (k == CLOSE) {
             return "CLOSE";
+        } else if (k == POINT) {
+            return "POINT";
         }
         return "IN";
     }
@@ -148,6 +157,8 @@ module Call {
         } else if (k == CLOSE) {
             return [new Attention.VibeProfile(100, 120), new Attention.VibeProfile(0, 120),
                     new Attention.VibeProfile(100, 120)] as Array<Attention.VibeProfile>;
+        } else if (k == POINT) {
+            return [new Attention.VibeProfile(100, 400)] as Array<Attention.VibeProfile>;
         }
         return [new Attention.VibeProfile(60, 100)] as Array<Attention.VibeProfile>;
     }
@@ -163,13 +174,26 @@ class PhoneLink {
     hidden var _lastW as Number = -1;
     hidden var _word as Graphics.FontType? = null;
     hidden var _wordH as Number = 0;
+    // The award shown with the call: [result (player or Auto.SKIP_*), reason].
+    hidden var _aw as Array<Number>? = null;
     // How many calls arrived (shown nowhere; handy in the simulator log).
     var received as Number = 0;
+    // LineCall auto scoring (AutoScore.mc); the setting is read in start().
+    var auto as AutoScorer = new AutoScorer(Auto.OFF);
+    // The score screen while it is shown (ScoreView.onShow / onHide): points are only scored there.
+    var scoreView as ScoreView? = null;
 
     function initialize() {
     }
 
+    // Match menu > LineCall scoring: "I'm at this end now" (Auto.NEAR / FAR) or Auto.OFF.
+    function setAutoNow(e as Number, m as TennisMatch?) as Void {
+        auto.setNow(e, m);
+        Prefs.put(Prefs.K_AUTO, auto.base);
+    }
+
     function start() as Void {
+        auto = new AutoScorer(Prefs.get(Prefs.K_AUTO, Auto.OFF));
         if (Communications has :registerForPhoneAppMessages) {
             try {
                 Communications.registerForPhoneAppMessages(method(:onPhoneMessage));
@@ -195,36 +219,80 @@ class PhoneLink {
     // Also the entry point for the simulator's injected calls (tools/sim).
     function handle(data as Object?) as Void {
         var c = Call.parse(data);
-        if (c == null) {
+        var a = Auto.parse(data);
+        if (c == null && a == null) {
             return;
         }
-        if (Call.isStale(c[4], Time.now().value())) {
+        var nowS = Time.now().value();
+        if (c != null) {
+            if (Call.isStale(c[4], nowS)) {
+                return;
+            }
+            // The same call delivered twice (a retried send) shows once.
+            if (c[3] >= 0 && c[3] == _lastSeq && c[4] == _lastW) {
+                return;
+            }
+            _lastSeq = c[3];
+            _lastW = c[4];
+            received++;
+            System.println("PhoneLink call " + Call.word(c[0]) + " m=" + c[2] + " s=" + c[1] + " n=" + c[3] + " t=" + System.getTimer());
+        }
+        var r = Auto.NO_AWARD;
+        var ev = 0;
+        var ctl = getApp().controller;
+        if (a != null) {
+            var sv = scoreView;
+            var m = (ctl != null && sv != null && !ctl.paused) ? ctl.match : null;
+            r = auto.onAward(a, System.getTimer(), nowS, m);
+            if (r >= 0 && ctl != null && sv != null) {
+                ev = ctl.pointWith(r, false);
+                auto.applied(r, System.getTimer(), ctl.match);
+                if ((ev & Tennis.EV_MATCH) == 0) {
+                    sv.flash(r);
+                }
+            }
+            if (a[0] != 0) {
+                received++;
+                System.println("PhoneLink award " + (a[0] == Auto.NEAR ? "NEAR" : "FAR") + " " + Auto.reasonWord(a[1]) + " n=" + a[2] + " -> " + r);
+            }
+        }
+        var shown = r >= 0 || r == Auto.SKIP_ENDS;
+        var vibe = [] as Array<Attention.VibeProfile>;
+        if (c != null) {
+            show(c, shown ? Auto.SHOW_MS : Call.SHOW_MS, a != null && a[0] != 0 ? [r, a[1]] as Array<Number> : null);
+            vibe = Call.vibe(c[0]);
+        } else if (shown) {
+            var p = a as Array<Number>;
+            show([Call.POINT, 0, 0, p[2], p[3], 0] as Array<Number>, Auto.SHOW_MS, [r, p[1]] as Array<Number>);
+            vibe = Call.vibe(Call.POINT);
+        } else {
             return;
         }
-        // The same call delivered twice (a retried send) shows once.
-        if (c[3] >= 0 && c[3] == _lastSeq && c[4] == _lastW) {
-            return;
+        // A game, set or change of ends won by the award: its buzz after the call's.
+        if (r >= 0 && (ev & (Tennis.EV_GAME | Tennis.EV_SET | Tennis.EV_MATCH)) != 0) {
+            vibe.add(new Attention.VibeProfile(0, 250));
+            vibe.addAll(MatchController.vibeFor(ev));
         }
-        _lastSeq = c[3];
-        _lastW = c[4];
-        received++;
-        System.println("PhoneLink call " + Call.word(c[0]) + " m=" + c[2] + " s=" + c[1] + " n=" + c[3] + " t=" + System.getTimer());
-        show(c);
         if (Attention has :vibrate) {
             try {
-                Attention.vibrate(Call.vibe(c[0]));
+                Attention.vibrate(vibe);
             } catch (e) {
             }
         }
+        if (r >= 0 && ctl != null && (ev & Tennis.EV_MATCH) != 0) {
+            ctl.pause();
+            showSummary(ctl);
+        }
     }
 
-    hidden function show(c as Array<Number>) as Void {
+    hidden function show(c as Array<Number>, ms as Number, aw as Array<Number>?) as Void {
         _call = c;
-        _until = System.getTimer() + Call.SHOW_MS;
+        _aw = aw;
+        _until = System.getTimer() + ms;
         stopTimer();
         var t = new Timer.Timer();
         try {
-            t.start(method(:expire), Call.SHOW_MS, false);
+            t.start(method(:expire), ms, false);
             _timer = t;
         } catch (e) {
             // No timer free: the next redraw after SHOW_MS clears it (see active()).
@@ -284,15 +352,51 @@ class PhoneLink {
         var cx = w / 2;
         var cy = h / 2;
         var ink = Call.fg(k);
-        dc.setColor(Call.bg(k), Call.bg(k));
-        dc.clear();
-        dc.fillRectangle(0, 0, w, h);
-
+        var bg = Call.bg(k);
         var word = Call.word(k);
         var lines = [word] as Array<String>;
         if (k == Call.DOUBLE_FAULT) {
             lines = ["DOUBLE", "FAULT"] as Array<String>;
         }
+        var detail = Call.detail(k, c[2]);
+        var top = Call.serveLabel(c[1]);
+        if (c[5] != 0) {
+            top = "TEST CALL";
+        }
+        var bottom = "LINECALL";
+        // Auto scoring: who got the point, or why it was not scored.
+        var aw = _aw;
+        if (aw != null) {
+            var r = aw[0];
+            if (r >= 0) {
+                var name = r == Tennis.ME ? "ME" : "THEM";
+                if (k == Call.POINT) {
+                    bg = r == Tennis.ME ? Ui.ME_C : Ui.OPP_C;
+                    ink = 0x000000;
+                    lines = ["POINT", name] as Array<String>;
+                    detail = Auto.reasonWord(aw[1]);
+                    top = "LINECALL";
+                } else {
+                    top = "POINT " + name;
+                }
+                bottom = "BACK = UNDO";
+            } else if (r == Auto.SKIP_ENDS) {
+                if (k == Call.POINT) {
+                    bg = Call.AMBER_BG;
+                    ink = 0x000000;
+                    lines = ["CHECK", "YOUR END"] as Array<String>;
+                    detail = Auto.reasonWord(aw[1]) + ": not scored";
+                    top = "LINECALL";
+                }
+                bottom = "CHECK YOUR END";
+            } else if (r == Auto.SKIP_MANUAL || r == Auto.SKIP_RECENT) {
+                bottom = "ALREADY SCORED";
+            }
+        }
+        dc.setColor(bg, bg);
+        dc.clear();
+        dc.fillRectangle(0, 0, w, h);
+
         var f = wordFont(dc, h);
         // Largest font in which every line fits across the round screen.
         var fonts = [] as Array<Graphics.FontType>;
@@ -310,18 +414,14 @@ class PhoneLink {
         }
 
         var yd = y0 + (lines.size() - 1) * lh + (h * 0.19).toNumber();
-        Ui.text(dc, cx, yd, Call.detail(k, c[2]), ink,
+        Ui.text(dc, cx, yd, detail, ink,
                 [Graphics.FONT_MEDIUM, Graphics.FONT_SMALL, Graphics.FONT_TINY] as Array<Graphics.FontType>);
 
-        var top = Call.serveLabel(c[1]);
-        if (c[5] != 0) {
-            top = "TEST CALL";
-        }
         if (top != null) {
             Ui.text(dc, cx, (h * 0.16).toNumber(), top, ink,
                     [Graphics.FONT_SMALL, Graphics.FONT_TINY] as Array<Graphics.FontType>);
         }
-        Ui.text(dc, cx, (h * 0.88).toNumber(), "LINECALL", ink,
+        Ui.text(dc, cx, (h * 0.88).toNumber(), bottom, ink,
                 [Graphics.FONT_XTINY] as Array<Graphics.FontType>);
     }
 

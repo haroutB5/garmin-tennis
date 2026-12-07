@@ -315,12 +315,19 @@ class MatchController {
     }
 
     function point(w as Number) as Number {
+        return pointWith(w, true);
+    }
+
+    // buzzIt false: the caller buzzes (LineCall auto scoring buzzes the call, then vibeFor(ev)).
+    function pointWith(w as Number, buzzIt as Boolean) as Number {
         var ev = match.point(w);
         if (ev == 0 && match.over) {
             return 0;
         }
         afterChange();
-        buzz(ev);
+        if (buzzIt) {
+            buzz(ev);
+        }
         return ev;
     }
 
@@ -349,6 +356,14 @@ class MatchController {
         if (!(Attention has :vibrate)) {
             return;
         }
+        try {
+            Attention.vibrate(vibeFor(ev));
+        } catch (e) {
+        }
+    }
+
+    // The buzz for point() events (ev < 0: an undo).
+    static function vibeFor(ev as Number) as Array<Attention.VibeProfile> {
         var p;
         if (ev < 0) {
             p = [new Attention.VibeProfile(30, 60), new Attention.VibeProfile(0, 80), new Attention.VibeProfile(30, 60)];
@@ -363,10 +378,7 @@ class MatchController {
         } else {
             p = [new Attention.VibeProfile(50, 60)];
         }
-        try {
-            Attention.vibrate(p as Array<Attention.VibeProfile>);
-        } catch (e) {
-        }
+        return p as Array<Attention.VibeProfile>;
     }
 
     // ---- clock -------------------------------------------------------------

@@ -51,6 +51,7 @@ class ScoreView extends WatchUi.View {
     }
 
     function onShow() as Void {
+        phoneLink().scoreView = self;   // LineCall auto scoring scores only here
         var t = new Timer.Timer();
         t.start(method(:tick), 1000, true);
         _timer = t;
@@ -58,6 +59,7 @@ class ScoreView extends WatchUi.View {
     }
 
     function onHide() as Void {
+        phoneLink().scoreView = null;
         var t = _timer;
         if (t != null) {
             t.stop();
@@ -239,6 +241,11 @@ class ScoreView extends WatchUi.View {
         var foot = Ui.timeOfDay();
         if (_c.matchNo > 1) {
             foot = "M" + _c.matchNo.toString() + " · " + foot;
+        }
+        // LineCall auto scoring on (END? while the phone's ends disagree with the score).
+        var auto = phoneLink().auto;
+        if (auto.isOn()) {
+            foot = (auto.doubt ? "END?" : "AUTO") + " · " + foot;
         }
         drawFooter(dc, cx, h - (h * 0.09).toNumber(), foot);
 

@@ -6,6 +6,8 @@ module Prefs {
     const K_FORMAT = "fmt";
     const K_DEUCE = "deuce";
     const K_FINAL = "final";
+    // LineCall auto scoring: Auto.OFF, or my end at the start of the match (AutoScore.mc).
+    const K_AUTO = "lcauto";
 
     function get(key as String, dflt as Number) as Number {
         var v = null;

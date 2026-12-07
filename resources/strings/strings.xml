@@ -1,6 +1,6 @@
 <strings>
     <string id="AppName">Rally Tally</string>
-    <string id="AppVersion">0.5.0</string>
+    <string id="AppVersion">0.6.0</string>
 
     <!-- FIT field labels shown in Garmin Connect -->
     <string id="FitSetMe">Set games (me)</string>

@@ -102,6 +102,9 @@ class TennisMatch {
     var setSrvWon as Array<Number> = [0, 0];
     var lastEvents as Number = 0;
     var pointCount as Number = 0;
+    // Changes of ends so far (EV_CHANGE_ENDS): odd = each player is at the
+    // other end from where they started. LineCall auto scoring uses it.
+    var endFlips as Number = 0;
 
     hidden var _undo as Array<Array> = [] as Array<Array>;
 
@@ -136,6 +139,9 @@ class TennisMatch {
         }
         pointCount += 1;
         var ev = inTb ? tbPoint(w) : gamePoint(w);
+        if ((ev & Tennis.EV_CHANGE_ENDS) != 0) {
+            endFlips += 1;
+        }
         lastEvents = ev;
         return ev;
     }
@@ -281,7 +287,7 @@ class TennisMatch {
                     over ? 1 : 0, winner,
                     srvPlayed[0], srvPlayed[1], srvWon[0], srvWon[1],
                     setSrvPlayed[0], setSrvPlayed[1], setSrvWon[0], setSrvWon[1],
-                    lastEvents, pointCount, h] as Array;
+                    lastEvents, pointCount, h, endFlips] as Array;
         _undo.add(snap);
         if (_undo.size() > Tennis.MAX_UNDO) {
             _undo = _undo.slice(1, null);
@@ -322,6 +328,7 @@ class TennisMatch {
         lastEvents = s[22] as Number;
         pointCount = s[23] as Number;
         history = s[24] as Array<Array<Number> >;
+        endFlips = s[25] as Number;
         return true;
     }
 

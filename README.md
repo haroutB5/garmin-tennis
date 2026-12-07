@@ -17,7 +17,7 @@ Besides best-of-3/5/unlimited sets, it has two standalone tiebreak formats:
 | Tap **bottom half** | Point to me ("ME") |
 | Tap the **middle band** (±32 px) | Nothing. It's a dead zone, so a sloppy tap on the line doesn't score |
 | **BACK** (bottom button) or swipe right from the left edge | Undo the last point (up to 50) |
-| **START** (top button) or hold BACK | Match menu: Pause/Resume, End match, Swap server (before the first point), Back to score |
+| **START** (top button) or hold BACK | Match menu: Pause/Resume, End match, Swap server (before the first point), LineCall scoring, Back to score |
 
 * A second tap within 0.4 s is ignored (double taps, sweat smears).
 * The watch buzzes once for a point, twice for a game, three times for **change ends**, and long for a set or match.
@@ -61,9 +61,43 @@ on the watch while Rally Tally is open:
 * Calls that waited more than 20 s (sent while Rally Tally was closed) are dropped.
 * *Send test call* in LineCall (Settings > Garmin watch) shows **TEST CALL / OUT**.
 
-Nothing is scored automatically: LineCall does not know who hit the ball, and a
-fault is not a point. Message format: `source/PhoneLink.mc` (and
+Message format: `source/PhoneLink.mc` and `source/AutoScore.mc` (and
 `watch/WatchProtocol.kt` in linecall-android).
+
+### LineCall scoring (0.6.0, auto scoring)
+
+With LineCall 0.4.1 or later ("Score points on the watch", on by default) the
+phone also says who won a point, **only when it is sure**:
+
+* **DOUBLE FAULT**: the receiver's point.
+* **OUT** on a rally ball: the point of the player who did not hit it.
+* **A clear double bounce**: the point of the player who hit into that half
+  (the second bounce must be where the ball's own flight out of the first
+  bounce puts it, and nothing comes back over the net for 1.5 s).
+* Anything else (CLOSE, a ball into the net, a lost ball, a first-serve fault,
+  an IN) scores nothing: tap it as before.
+
+Turn it on in the match menu (START): **LineCall scoring** > *Camera end* (the
+phone is behind you) or *Far end* (the phone is across the net), **where you
+stand now**. Off is the default and stays remembered. The watch follows the
+change of ends itself (it counts them from the score), so set it once per
+match; a new match reminds you (*Auto: camera end*) and the footer says
+**AUTO** while it is on.
+
+* A point it scores shows for 3 s: the call (red OUT / DOUBLE FAULT) with
+  **POINT ME** / **POINT THEM** on top, or, for a double bounce, **POINT / ME**
+  (cyan) or **POINT / THEM** (orange). The bottom says **BACK = UNDO**: BACK
+  undoes it as any point.
+* **No double counting**: if you tap a half within 6 s after it scored, the
+  same player does nothing (*Scored by LineCall*), the other player moves the
+  point (*Changed: ME*). If you already tapped within 6 s before it arrives, it
+  is not scored (*ALREADY SCORED* on the call). The same message twice (same
+  sequence number and stamp) scores once.
+* **Ends check**: each serve call says which end served. If that disagrees with
+  the score's server and your end, nothing is scored (*CHECK YOUR END*, footer
+  *END?*) until a serve call agrees again or you set your end in the menu.
+* Points are scored only on the score screen, not while paused, and not from
+  a message more than 10 s old.
 
 ![calls](docs/calls-sheet.png)
 
@@ -130,6 +164,8 @@ tools/sim/run-sim.sh bin/rallytally-venu3.prg venu3 tools/sim/out/bo3  tools/sim
 tools/sim/run-sim.sh bin/rallytally-venu3.prg venu3 tools/sim/out/tb10 tools/sim/scripts/scenario-tb10.sh
 # LineCall calls without a phone: a build that injects calls on a schedule (tools/sim/inject/)
 tools/sim/build-inject.sh && tools/sim/run-sim.sh bin/rallytally-inject-venu3.prg venu3 tools/sim/out/calls tools/sim/scripts/scenario-calls.sh
+# LineCall scoring (0.6.0): awards, double bounce, undo, taps within the window, ends check
+tools/sim/build-inject.sh venu3 inject-auto && tools/sim/run-sim.sh bin/rallytally-inject-auto-venu3.prg venu3 tools/sim/out/auto tools/sim/scripts/scenario-autoscore.sh
 # The real LineCall app on an Android emulator (debug build with -PwatchTethered=true) over the simulator's ADB bridge
 adb forward tcp:7381 tcp:7381
 NET=host tools/sim/run-sim.sh bin/rallytally-venu3.prg venu3 tools/sim/out/bridge tools/sim/scripts/bridge-linecall.sh
@@ -165,6 +201,7 @@ round-screen helpers that keep text and buttons inside the circle.
 
 ## Known gaps
 
+* LineCall scoring (0.6.0) is checked with unit tests and injected messages in the simulator (`tools/sim/scripts/scenario-autoscore.sh`), not yet on court. It is off until you pick your end in the match menu.
 * LineCall calls (0.5.0) are checked in the simulator (injected calls, and LineCall's debug build over the simulator's ADB bridge); the real phone-to-watch time over Bluetooth is not measured yet. The watch must have Rally Tally open, and Garmin Connect must be running on the phone. Calls show over the setup, coin, score and summary screens; over the match menu the watch only buzzes.
 
 * 0.2.0 was used on a real Venu 3 (private beta); 0.3.0 is on the beta; the 0.3.1 coin toss (HEADS/TAILS, then Who serves?) is checked in the simulator only so far. Box widths now come from the watch's own text measurements, so the real-device font width is covered, but the court's readability outdoors is worth a look.

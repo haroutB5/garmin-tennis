@@ -1,0 +1,6 @@
+# Simulator build with injected LineCall auto-scoring messages (tools/sim/inject-auto/SimInjectAuto.mc):
+#   tools/sim/build-inject.sh venu3 inject-auto
+project.manifest = ../../manifest.xml
+base.sourcePath = ../../source;inject-auto
+base.resourcePath = ../../resources
+base.excludeAnnotations = no_inject

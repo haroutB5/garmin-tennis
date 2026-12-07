@@ -50,6 +50,15 @@ class ScoreDelegate extends WatchUi.BehaviorDelegate {
             return true;
         }
         _last = now;
+        // LineCall auto scoring may have scored this point a moment ago.
+        var act = phoneLink().auto.onManual(who, now, _c.match);
+        if (act == Auto.TAP_SKIP) {
+            _v.toast("Scored by LineCall", 1500);
+            return true;
+        } else if (act == Auto.TAP_SWAP) {
+            _c.undo();
+            _v.toast(who == Tennis.ME ? "Changed: ME" : "Changed: THEM", 1500);
+        }
         var ev = _c.point(who);
         if ((ev & Tennis.EV_MATCH) != 0) {
             _c.pause();
@@ -115,6 +124,7 @@ function openMatchMenu(c as MatchController) as Void {
     if (c.match.pointCount == 0) {
         m.addItem(new WatchUi.MenuItem("Swap server", c.match.server == Tennis.ME ? "Them to serve first" : "Me to serve first", :swap, null));
     }
+    m.addItem(new WatchUi.MenuItem("LineCall scoring", Auto.endLabel(phoneLink().auto.myEnd(c.match)), :auto, null));
     m.addItem(new WatchUi.MenuItem("Back to score", null, :back, null));
     WatchUi.pushView(m, new MatchMenuDelegate(c), WatchUi.SLIDE_UP);
 }
@@ -143,6 +153,12 @@ class MatchMenuDelegate extends WatchUi.Menu2InputDelegate {
         } else if (id == :swap) {
             _c.swapFirstServer();
             WatchUi.popView(WatchUi.SLIDE_DOWN);
+        } else if (id == :auto) {
+            WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
+            var v = new ChoiceView("LINECALL SCORING", ["Off", "Camera end", "Far end"] as Array<String>,
+                                   ["Tap every point yourself", "The phone is behind me now", "The phone is across the net"] as Array<String>,
+                                   phoneLink().auto.myEnd(_c.match));
+            WatchUi.pushView(v, new AutoEndDelegate(v, _c), WatchUi.SLIDE_LEFT);
         } else {
             WatchUi.popView(WatchUi.SLIDE_DOWN);
         }
@@ -150,5 +166,40 @@ class MatchMenuDelegate extends WatchUi.Menu2InputDelegate {
 
     function onBack() as Void {
         WatchUi.popView(WatchUi.SLIDE_DOWN);
+    }
+}
+
+// Match menu > LineCall scoring: where I stand now (Auto.OFF / NEAR / FAR are
+// the rows 0, 1, 2). AutoScore.mc turns it into the end at the match start.
+class AutoEndDelegate extends WatchUi.BehaviorDelegate {
+    hidden var _v as ChoiceView;
+    hidden var _c as MatchController;
+
+    function initialize(v as ChoiceView, c as MatchController) {
+        BehaviorDelegate.initialize();
+        _v = v;
+        _c = c;
+    }
+
+    function onTap(evt as WatchUi.ClickEvent) as Boolean {
+        if (phoneLink().consumeTap()) {
+            return true;
+        }
+        var xy = evt.getCoordinates();
+        var i = _v.hit(xy[0], xy[1]);
+        if (i >= 0) {
+            phoneLink().setAutoNow(i, _c.match);
+            WatchUi.popView(WatchUi.SLIDE_RIGHT);
+        }
+        return true;
+    }
+
+    function onSelect() as Boolean {
+        return false;
+    }
+
+    function onBack() as Boolean {
+        WatchUi.popView(WatchUi.SLIDE_RIGHT);
+        return true;
     }
 }

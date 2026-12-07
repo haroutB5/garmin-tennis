@@ -381,6 +381,12 @@ class ServeView extends WatchUi.View {
         } else {
             c.nextMatch(first);
         }
+        // LineCall auto scoring: a fresh start, and say which end it thinks I'm at.
+        var auto = phoneLink().auto;
+        auto.newMatch();
+        if (msg == null && auto.isOn()) {
+            msg = auto.base == Auto.NEAR ? "Auto: camera end" : "Auto: far end";
+        }
         showScoreWith(c, msg);
     }
 }
