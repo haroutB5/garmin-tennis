@@ -13,6 +13,9 @@ ARGS=(-v $G/Sdks:$G/Sdks:ro -v $G/Devices:$G/Devices:ro
       -e HOME=/home/harout -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -e DEV="$DEV" -e WAIT="${WAIT:-12}" -e MDARGS="${MDARGS:-}")
 if [ -n "$SCR" ]; then ARGS+=(-v "$(readlink -f "$SCR"):/work/script.sh:ro" -e SCRIPT=/work/script.sh); fi
 [ -n "${DX:-}" ] && ARGS+=(-e DX="$DX" -e DY="$DY")
+# NET=host: share the host's network, so the simulator's ADB bridge reaches an
+# `adb forward tcp:7381 tcp:7381` to an Android emulator running LineCall (debug, tethered).
+[ -n "${NET:-}" ] && ARGS+=(--network "$NET")
 docker image inspect ciq-sim:ubuntu2204 >/dev/null 2>&1 || docker build -t ciq-sim:ubuntu2204 "$HERE"
 exec bash /home/harout/Claude/AI/dev-team/tools/heavy-job.sh --label ciq-sim -- \
   docker run --rm --name "ciq-sim-$$" "${ARGS[@]}" ciq-sim:ubuntu2204 bash /in-container.sh
