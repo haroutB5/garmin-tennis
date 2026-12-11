@@ -5,11 +5,11 @@ import Toybox.Lang;
 //
 // LineCall awards a point to an END of the court, never to a player: NEAR is
 // the phone's end (the camera stands behind that baseline), FAR the other.
-// It sends one only when it is sure (a double fault, a rally ball out, a clear
-// double bounce); everything else stays a tap on the watch.
+// It sends one only when it is sure (a double fault, a rally ball out, a ball
+// into the net, a clear double bounce); everything else stays a tap on the watch.
 //   on a call:          p "NEAR" | "FAR" (the end that won), r "DF" | "OUT",
 //                       e the server's end on a serve call (no p needed)
-//   t "point" message:  p, r "DB", n, w
+//   t "point" message:  p, r "DB" | "NET", n, w
 //
 // The watch knows which end its wearer is on: set once in the match menu
 // ("LineCall scoring": camera end / far end, as you stand now). The score
@@ -29,6 +29,7 @@ module Auto {
     const R_DF = 1;
     const R_OUT = 2;
     const R_DB = 3;
+    const R_NET = 4;
 
     const WINDOW_MS = 6000;
     const STALE_S = 10;      // an award older than this (sent while the watch was away) is not scored
@@ -72,6 +73,8 @@ module Auto {
                 return R_OUT;
             } else if (v.equals("DB")) {
                 return R_DB;
+            } else if (v.equals("NET")) {
+                return R_NET;
             }
         }
         return 0;
@@ -115,6 +118,8 @@ module Auto {
             return "double fault";
         } else if (r == R_OUT) {
             return "out";
+        } else if (r == R_NET) {
+            return "net";
         }
         return "double bounce";
     }

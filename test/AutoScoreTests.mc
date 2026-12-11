@@ -37,6 +37,11 @@ function autoParsesAwardsAndServerEnds(logger as Logger) as Boolean {
     Test.assertEqual(p[0], Auto.FAR);
     Test.assertEqual(p[1], Auto.R_DB);
     Test.assertEqual(p[5], 1);
+    var pn = Auto.parse({"t" => "point", "p" => "NEAR", "r" => "NET", "n" => 9, "w" => 1700000002}) as Array<Number>;
+    Test.assertEqual(pn[0], Auto.NEAR);
+    Test.assertEqual(pn[1], Auto.R_NET);
+    Test.assertEqual(pn[5], 1);
+    Test.assert(Auto.reasonWord(Auto.R_NET).equals("net"));
     // A serve call with only the server's end.
     var e = Auto.parse({"t" => "call", "c" => "FAULT", "s" => 1, "e" => "FAR"}) as Array<Number>;
     Test.assertEqual(e[0], 0);
@@ -81,6 +86,7 @@ function autoAwardsTheRightPlayerAtEitherEnd(logger as Logger) as Boolean {
     Test.assertEqual(s.myEnd(m), Auto.FAR);
     Test.assertEqual(s.onAward(AT.aw(Auto.NEAR, Auto.R_OUT, 3), 20000, AT.NOW_S, m), Tennis.OPP);
     Test.assertEqual(s.onAward(AT.aw(Auto.FAR, Auto.R_DB, 4), 30000, AT.NOW_S, m), Tennis.ME);
+    Test.assertEqual(s.onAward(AT.aw(Auto.FAR, Auto.R_NET, 14), 38000, AT.NOW_S, m), Tennis.ME);
     // Set mid-match ("I'm at the camera end now") is kept as the end at the start.
     s.setNow(Auto.NEAR, m);
     Test.assertEqual(s.base, Auto.FAR);
