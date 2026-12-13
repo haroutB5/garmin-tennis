@@ -50,8 +50,9 @@ module CC {
     const H_OUT_OUTLINE = 3;  // OUT with no gap to show: a red outline
     const H_NONE = 4;         // too close to call: only the halo
 
-    const LW = 0.05;          // paint width, m (Court.LINE_WIDTH)
+    const LW = 0.05;          // paint width, m
     const SPAN = 0.26;        // "from above": 26 cm across unless the mark needs more
+    const SPAN_MAX = 3.0;     // ... and at most 3 m across when only the halo asks for more
 
     // LineCall's replay palette.
     const STAGE = 0x0B0F1A;
@@ -391,7 +392,12 @@ class CCScene {
         maxA = CC.maxf(markA + reachAlong, nearA + semiAcross) + halo + PAD;
         minB = CC.minf(nearB, -CC.LW) - halo - PAD;
         maxB = CC.maxf(nearB + spanOut, 0.0) + halo + PAD;
-        spanM = CC.maxf(CC.SPAN, CC.maxf((maxA - minA) / USE_W, (maxB - minB) / USE_H));
+        // The mark and the paint always fit the box; the halo (2 sigma, at most 1.5 m as on
+        // the phone) may widen the view to SPAN_MAX at most and then runs off the round edge,
+        // so a far, unsure call still shows its mark and line (not a dot in a 6 m view).
+        var bare = CC.maxf((maxA - minA - 2 * halo) / USE_W, (maxB - minB - 2 * halo) / USE_H);
+        var full = CC.maxf((maxA - minA) / USE_W, (maxB - minB) / USE_H);
+        spanM = CC.maxf(CC.SPAN, CC.maxf(bare, CC.minf(full, CC.SPAN_MAX)));
 
         var h = far ? 1.0 : -1.0;
         var back = CC.minf(0.0, nearB + spanOut);

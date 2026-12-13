@@ -126,8 +126,11 @@ function ccMarkSitsAtTheJudgesMargin(logger as Logger) as Boolean {
         Test.assert(s.spanM >= CC.SPAN);
         Test.assert(s.minB <= -CC.LW && s.maxB >= s.nearB + s.spanOut);
     }
-    // A far too-close call: its halo (2 sigma, at most 1.5 m) widens the view.
-    Test.assert(new CCScene(CCFix.CLOSE_FAR as Array<Number>).spanM > 5.0);
+    // A far too-close call: its halo (2 sigma, at most 1.5 m) widens the view, to 3 m at most.
+    Test.assert(CCFix.near(new CCScene(CCFix.CLOSE_FAR as Array<Number>).spanM, CC.SPAN_MAX, 1e-6));
+    // The near one (sigma 2 cm): the halo fits, under 3 m.
+    var cn = new CCScene(CCFix.CLOSE_NEAR as Array<Number>).spanM;
+    Test.assert(cn > CC.SPAN && cn < 1.5);
     Test.assert(CCFix.near(new CCScene(CCFix.IN_NEAR as Array<Number>).spanM, CC.SPAN, 1e-6) || new CCScene(CCFix.IN_NEAR as Array<Number>).spanM > CC.SPAN);
     return true;
 }

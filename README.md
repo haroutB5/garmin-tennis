@@ -122,7 +122,9 @@ comes to the watch as one small message, and the watch draws the replay itself:
   to the ground looking across the line; the verdict lands with the lime
   overlap on the paint (IN) or the red gap to the line (OUT), or the soft
   ±2 sigma halo when it is too close to call. It ends **from above, to scale**
-  (the width it covers is written when it is more than 26 cm), with
+  (the width it covers is written when it is more than 26 cm; the halo, 2 sigma
+  capped at 1.5 m as on the phone, widens it to 3 m at most and then runs off the
+  round edge, so the mark and the line stay readable), with
   the readout (*±1.0 cm · near service line*). A tap skips to the end, or plays
   it again; BACK closes it.
 * **Recent close calls**: the last 5, newest first, kept across matches. Open
@@ -153,7 +155,7 @@ comes to the watch as one small message, and the watch draws the replay itself:
 
 17 integers per message. The watch rebuilds the mark, the line and the camera
 path from it (the same geometry as the phone's replay), so no pictures are sent.
-Peak memory in the simulator during a replay: 92 KB of 782 KB.
+Peak memory in the simulator during a replay: about 92 KB of 782 KB.
 
 Simulator screenshots (`docs/screenshots/closecall/`, from `scenario-closecall.sh`):
 a FAULT call then its prompt, the live replay (overview, above the mark, the
