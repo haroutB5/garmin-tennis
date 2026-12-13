@@ -181,7 +181,7 @@ class SummaryDelegate extends WatchUi.BehaviorDelegate {
 
     function onTap(evt as WatchUi.ClickEvent) as Boolean {
         // A LineCall call on screen: the first tap only hides it.
-        if (phoneLink().consumeTap()) {
+        if (phoneLink().consumeTapAt(evt)) {
             return true;
         }
         var xy = evt.getCoordinates();
@@ -194,6 +194,9 @@ class SummaryDelegate extends WatchUi.BehaviorDelegate {
 
     function onKey(evt as WatchUi.KeyEvent) as Boolean {
         if (evt.getKey() == WatchUi.KEY_ENTER) {
+            if (phoneLink().promptKey()) {
+                return true;
+            }
             openFinishMenu();
             return true;
         }
@@ -211,6 +214,9 @@ class SummaryDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onBack() as Boolean {
+        if (phoneLink().promptBack()) {
+            return true;
+        }
         var wasOver = _c.match.over;
         if (wasOver) {
             _c.undo();

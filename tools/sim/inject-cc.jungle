@@ -1,0 +1,6 @@
+# Simulator build with injected LineCall close call replays (tools/sim/inject-cc/SimInjectCC.mc):
+#   tools/sim/build-inject.sh venu3 inject-cc
+project.manifest = ../../manifest.xml
+base.sourcePath = ../../source;inject-cc
+base.resourcePath = ../../resources
+base.excludeAnnotations = no_inject

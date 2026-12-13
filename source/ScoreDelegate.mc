@@ -22,6 +22,10 @@ class ScoreDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onTap(evt as WatchUi.ClickEvent) as Boolean {
+        // A close call prompt: REPLAY plays it, a tap elsewhere only hides it (it does not score).
+        if (phoneLink().promptTap(evt)) {
+            return true;
+        }
         // A LineCall call on screen: the tap still scores and hides it.
         phoneLink().dismiss();
         var now = System.getTimer();
@@ -70,6 +74,9 @@ class ScoreDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onBack() as Boolean {
+        if (phoneLink().promptBack()) {
+            return true;
+        }
         phoneLink().dismiss();
         if (!_c.undo()) {
             _v.toast("Nothing to undo", 1500);
@@ -81,6 +88,9 @@ class ScoreDelegate extends WatchUi.BehaviorDelegate {
 
     function onKey(evt as WatchUi.KeyEvent) as Boolean {
         if (evt.getKey() == WatchUi.KEY_ENTER) {
+            if (phoneLink().promptKey()) {
+                return true;
+            }
             openMatchMenu(_c);
             return true;
         }
@@ -117,6 +127,17 @@ function showScoreWith(c as MatchController, msg as String?) as Void {
     }
 }
 
+// The match menu's "Close calls" line: the newest, or none yet.
+function closeCallsLabel() as String {
+    var l = CC.recent();
+    if (l.size() == 0) {
+        return "None yet";
+    }
+    var r = l[0];
+    var t = CC.clock(r);
+    return "Last: " + CC.kindWord(r) + (t.length() > 0 ? " " + t : "");
+}
+
 function openMatchMenu(c as MatchController) as Void {
     var m = new WatchUi.Menu2({:title => "Match"});
     m.addItem(new WatchUi.MenuItem(c.paused ? "Resume" : "Pause", c.paused ? "Timer is stopped" : "Stop the timer", :pause, null));
@@ -125,6 +146,7 @@ function openMatchMenu(c as MatchController) as Void {
         m.addItem(new WatchUi.MenuItem("Swap server", c.match.server == Tennis.ME ? "Them to serve first" : "Me to serve first", :swap, null));
     }
     m.addItem(new WatchUi.MenuItem("LineCall scoring", Auto.endLabel(phoneLink().auto.myEnd(c.match)), :auto, null));
+    m.addItem(new WatchUi.MenuItem("Close calls", closeCallsLabel(), :closecalls, null));
     m.addItem(new WatchUi.MenuItem("Back to score", null, :back, null));
     WatchUi.pushView(m, new MatchMenuDelegate(c), WatchUi.SLIDE_UP);
 }
@@ -153,6 +175,9 @@ class MatchMenuDelegate extends WatchUi.Menu2InputDelegate {
         } else if (id == :swap) {
             _c.swapFirstServer();
             WatchUi.popView(WatchUi.SLIDE_DOWN);
+        } else if (id == :closecalls) {
+            WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
+            openCloseCalls();
         } else if (id == :auto) {
             WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
             var v = new ChoiceView("LINECALL SCORING", ["Off", "Camera end", "Far end"] as Array<String>,
@@ -182,7 +207,7 @@ class AutoEndDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onTap(evt as WatchUi.ClickEvent) as Boolean {
-        if (phoneLink().consumeTap()) {
+        if (phoneLink().consumeTapAt(evt)) {
             return true;
         }
         var xy = evt.getCoordinates();

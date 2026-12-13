@@ -107,7 +107,7 @@ class SetupDelegate extends WatchUi.BehaviorDelegate {
 
     function onTap(evt as WatchUi.ClickEvent) as Boolean {
         // A LineCall call on screen: the first tap only hides it.
-        if (phoneLink().consumeTap()) {
+        if (phoneLink().consumeTapAt(evt)) {
             return true;
         }
         var xy = evt.getCoordinates();
@@ -138,6 +138,9 @@ class SetupDelegate extends WatchUi.BehaviorDelegate {
 
     function onKey(evt as WatchUi.KeyEvent) as Boolean {
         if (evt.getKey() == WatchUi.KEY_ENTER) {
+            if (phoneLink().promptKey()) {
+                return true;
+            }
             goServe();
             return true;
         }
@@ -150,7 +153,16 @@ class SetupDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onBack() as Boolean {
+        if (phoneLink().promptBack()) {
+            return true;
+        }
         WatchUi.popView(WatchUi.SLIDE_RIGHT);
+        return true;
+    }
+
+    // Hold BACK: the recent close calls from LineCall.
+    function onMenu() as Boolean {
+        openCloseCalls();
         return true;
     }
 
@@ -284,7 +296,7 @@ class ChoiceDelegate extends WatchUi.BehaviorDelegate {
 
     function onTap(evt as WatchUi.ClickEvent) as Boolean {
         // A LineCall call on screen: the first tap only hides it.
-        if (phoneLink().consumeTap()) {
+        if (phoneLink().consumeTapAt(evt)) {
             return true;
         }
         var xy = evt.getCoordinates();

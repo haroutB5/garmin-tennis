@@ -401,7 +401,7 @@ class ServeDelegate extends WatchUi.BehaviorDelegate {
 
     function onTap(evt as WatchUi.ClickEvent) as Boolean {
         // A LineCall call on screen: the first tap only hides it.
-        if (phoneLink().consumeTap()) {
+        if (phoneLink().consumeTapAt(evt)) {
             return true;
         }
         var xy = evt.getCoordinates();
@@ -428,6 +428,9 @@ class ServeDelegate extends WatchUi.BehaviorDelegate {
     // START key on the landed coin: straight on to "Who serves?".
     function onKey(evt as WatchUi.KeyEvent) as Boolean {
         if (evt.getKey() == WatchUi.KEY_ENTER) {
+            if (phoneLink().promptKey()) {
+                return true;
+            }
             _v.showChooser();
             return true;
         }
@@ -441,6 +444,9 @@ class ServeDelegate extends WatchUi.BehaviorDelegate {
     // BACK: from the coin to the picker; from the picker to the setup screen,
     // or to the summary when choosing for a next match.
     function onBack() as Boolean {
+        if (phoneLink().promptBack()) {
+            return true;
+        }
         if (_v.busy()) {
             return true;
         }

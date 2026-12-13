@@ -17,7 +17,7 @@ Besides best-of-3/5/unlimited sets, it has two standalone tiebreak formats:
 | Tap **bottom half** | Point to me ("ME") |
 | Tap the **middle band** (±32 px) | Nothing. It's a dead zone, so a sloppy tap on the line doesn't score |
 | **BACK** (bottom button) or swipe right from the left edge | Undo the last point (up to 50) |
-| **START** (top button) or hold BACK | Match menu: Pause/Resume, End match, Swap server (before the first point), LineCall scoring, Back to score |
+| **START** (top button) or hold BACK | Match menu: Pause/Resume, End match, Swap server (before the first point), LineCall scoring, Close calls, Back to score |
 
 * A second tap within 0.4 s is ignored (double taps, sweat smears).
 * The watch buzzes once for a point, twice for a game, three times for **change ends**, and long for a set or match.
@@ -105,6 +105,64 @@ that moves the point, CHECK YOUR END, and an award after a manual tap.
 
 ![calls](docs/calls-sheet.png)
 
+### Close call replays (0.7.0)
+
+With the LineCall release after 0.5.23, each **close call** (a bounce the phone shows a
+Line zoom replay for: the same test as LineCall's own *Close calls* list) also
+comes to the watch as one small message, and the watch draws the replay itself:
+
+* **Prompt**: two buzzes, then 8 s of *LINECALL · CLOSE CALL*, the verdict
+  chip (**IN** lime, **OUT** red, **TOO CLOSE TO CALL** amber), the distance
+  (*3.5 cm out*, *2.4 cm on the line*), where and when (*near service line ·
+  serve · 20:55*) and a lime **REPLAY** button. Tap REPLAY or press START to
+  play it; a tap elsewhere or BACK only hides it (it never scores or undoes).
+  If a call is showing (the red FAULT), the prompt waits until it ends.
+* **Replay** (about 5.5 s, drawn on the watch): the court from behind the
+  baseline with a *CLOSE CALL* chip, the camera comes down over the mark and
+  to the ground looking across the line; the verdict lands with the lime
+  overlap on the paint (IN) or the red gap to the line (OUT), or the soft
+  ±2 sigma halo when it is too close to call. It ends **from above, to scale**
+  (the width it covers is written when it is more than 26 cm), with
+  the readout (*±1.0 cm · near service line*). A tap skips to the end, or plays
+  it again; BACK closes it.
+* **Recent close calls**: the last 5, newest first, kept across matches. Open
+  them from the match menu (START > **Close calls**, which says the last one)
+  or by holding BACK on the setup screen; tap one to replay it.
+* A record that waited more than 60 s (sent while Rally Tally was closed) is
+  kept in the list without a prompt. The same record twice is kept once.
+
+**Message** (`source/CloseCall.mc`, `CC.parse`): `{"t": "cc", "r": [17 ints],
+"n": seq, "w": epoch s}`. `r` is LineCall's close call record, version 1:
+
+| # | Field | Unit |
+|---|---|---|
+| 0 | version (1) | |
+| 1 | kind: 0 IN, 1 OUT, 2 FAULT, 3 DOUBLE FAULT, 4 CLOSE (too close to call) | |
+| 2 | line: 0 baseline, 1 sideline, 2 service line, 3 centre line, 4 corner, 5 other | |
+| 3 | flags: 1 far half, 2 serve | |
+| 4, 5 | out of the court through the deciding edge, unit vector | x1000 |
+| 6, 7 | foot: the point on the line's outer edge nearest the mark, court metres (x across, y along, near half y < 0) | 1e-4 m |
+| 8, 9 | the mark's centre along the line / out of the court, from the foot | 1e-4 m |
+| 10 | margin: the ball's edge to the line's outer edge, + out | 1e-4 m |
+| 11 | one-sigma error toward the line | 1e-4 m |
+| 12 | skid: first touch to where the ball left the court | 1e-4 m |
+| 13 | direction of travel in the line frame (9000 = straight out) | 1/100 degree |
+| 14 | ball radius | 1e-4 m |
+| 15 | how far the judge moved the line | 1e-4 m |
+| 16 | when | epoch s |
+
+17 integers per message. The watch rebuilds the mark, the line and the camera
+path from it (the same geometry as the phone's replay), so no pictures are sent.
+Peak memory in the simulator during a replay: 92 KB of 782 KB.
+
+Simulator screenshots (`docs/screenshots/closecall/`, from `scenario-closecall.sh`):
+a FAULT call then its prompt, the live replay (overview, above the mark, the
+verdict at ground level, the end from above), the score after a replay, the IN
+and too-close prompts, every verdict near and far at ground level and from above,
+the recent list and the match menu item.
+
+![close calls](docs/screenshots/closecall/contact-sheet.jpg)
+
 ## Setup and who serves
 
 Setup is one screen with only the options that apply:
@@ -170,6 +228,8 @@ tools/sim/run-sim.sh bin/rallytally-venu3.prg venu3 tools/sim/out/tb10 tools/sim
 tools/sim/build-inject.sh && tools/sim/run-sim.sh bin/rallytally-inject-venu3.prg venu3 tools/sim/out/calls tools/sim/scripts/scenario-calls.sh
 # LineCall scoring (0.6.0): awards, double bounce, undo, taps within the window, ends check
 tools/sim/build-inject.sh venu3 inject-auto && tools/sim/run-sim.sh bin/rallytally-inject-auto-venu3.prg venu3 tools/sim/out/auto tools/sim/scripts/scenario-autoscore.sh
+# Close call replays (0.7.0): prompts, live and frozen replays of every verdict, the recent list
+tools/sim/build-inject.sh venu3 inject-cc && WAIT=10 tools/sim/run-sim.sh bin/rallytally-inject-cc-venu3.prg venu3 tools/sim/out/closecall tools/sim/scripts/scenario-closecall.sh
 # The real LineCall app on an Android emulator (debug build with -PwatchTethered=true) over the simulator's ADB bridge
 adb forward tcp:7381 tcp:7381
 NET=host tools/sim/run-sim.sh bin/rallytally-venu3.prg venu3 tools/sim/out/bridge tools/sim/scripts/bridge-linecall.sh
@@ -205,6 +265,7 @@ round-screen helpers that keep text and buttons inside the circle.
 
 ## Known gaps
 
+* Close call replays (0.7.0) are checked with unit tests (LineCall's own records) and injected messages in the simulator, not yet on the watch itself: the frame rate of the 3D part on the real Venu 3 is still to see (it draws about 15 frames a second, with each record's shapes built once).
 * LineCall scoring (0.6.0) is checked with unit tests and injected messages in the simulator (`tools/sim/scripts/scenario-autoscore.sh`), not yet on court. It is off until you pick your end in the match menu.
 * LineCall calls (0.5.0) are checked in the simulator (injected calls, and LineCall's debug build over the simulator's ADB bridge); the real phone-to-watch time over Bluetooth is not measured yet. The watch must have Rally Tally open, and Garmin Connect must be running on the phone. Calls show over the setup, coin, score and summary screens; over the match menu the watch only buzzes.
 

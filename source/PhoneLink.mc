@@ -28,6 +28,11 @@ import Toybox.WatchUi;
 // "point" awards a point without a call (a double bounce). With LineCall
 // scoring on (match menu) the point is scored on the score screen and shown
 // for Auto.SHOW_MS with "BACK = UNDO". Older LineCall builds send none of it.
+//
+// 0.7.0, close call replays (CloseCall.mc): a message with t "cc" carries a
+// close call's replay record. It is kept for "Recent close calls" and, when
+// fresh, prompts with the verdict and a REPLAY button (after the call's own
+// overlay, if that is showing).
 module Call {
     const IN = 0;
     const OUT = 1;
@@ -182,6 +187,12 @@ class PhoneLink {
     var auto as AutoScorer = new AutoScorer(Auto.OFF);
     // The score screen while it is shown (ScoreView.onShow / onHide): points are only scored there.
     var scoreView as ScoreView? = null;
+    // Close call replays: the prompt on screen, one waiting behind a call, and the replay open (if any).
+    hidden var _cc as Array<Number>? = null;
+    hidden var _ccUntil as Number = 0;
+    hidden var _ccNext as Array<Number>? = null;
+    hidden var _ccNextAt as Number = 0;
+    var replay as ReplayView? = null;
 
     function initialize() {
     }
@@ -218,6 +229,11 @@ class PhoneLink {
 
     // Also the entry point for the simulator's injected calls (tools/sim).
     function handle(data as Object?) as Void {
+        var cc = CC.parse(data);
+        if (cc != null) {
+            closeCall(cc, data as Dictionary);
+            return;
+        }
         var c = Call.parse(data);
         var a = Auto.parse(data);
         if (c == null && a == null) {
@@ -285,7 +301,128 @@ class PhoneLink {
         }
     }
 
+    // A close call's record: kept for the list; a fresh one prompts (after a
+    // call still on screen), with a short buzz.
+    hidden function closeCall(r as Array<Number>, d as Dictionary) as Void {
+        if (!CC.remember(r)) {
+            return;   // the same record again (a retried send)
+        }
+        received++;
+        var w = Call.num((d.get("w") as Object?), 0);
+        var fresh = w <= 0 || Time.now().value() - w <= CC.FRESH_S;
+        System.println("PhoneLink close call " + CC.kindWord(r) + " m=" + r[10] + " fresh=" + fresh + " t=" + System.getTimer());
+        if (!fresh) {
+            return;
+        }
+        if (active()) {
+            // The call's own overlay first (it buzzed already); the prompt when it goes.
+            _ccNext = r;
+            _ccNextAt = System.getTimer();
+            return;
+        }
+        prompt(r, true);
+    }
+
+    hidden function prompt(r as Array<Number>, buzz as Boolean) as Void {
+        _cc = r;
+        _ccUntil = System.getTimer() + CC.PROMPT_MS;
+        stopTimer();
+        var t = new Timer.Timer();
+        try {
+            t.start(method(:expire), CC.PROMPT_MS, false);
+            _timer = t;
+        } catch (e) {
+        }
+        if (Attention has :vibrate) {
+            try {
+                Attention.vibrate(buzz ? [new Attention.VibeProfile(70, 180)] as Array<Attention.VibeProfile>
+                                       : [new Attention.VibeProfile(40, 60)] as Array<Attention.VibeProfile>);
+            } catch (e) {
+            }
+        }
+        WatchUi.requestUpdate();
+    }
+
+    // The call went: a close call waiting behind it prompts now (if it is still fresh).
+    hidden function promoteCloseCall() as Void {
+        var r = _ccNext;
+        _ccNext = null;
+        if (r != null && System.getTimer() - _ccNextAt < CC.PROMPT_MS) {
+            prompt(r, false);
+        }
+    }
+
+    function promptActive() as Boolean {
+        if (_cc != null && (_ccUntil - System.getTimer()) <= 0) {
+            _cc = null;
+        }
+        return _cc != null && !active();
+    }
+
+    hidden function hidePrompt() as Void {
+        _cc = null;
+        stopTimer();
+        WatchUi.requestUpdate();
+    }
+
+    // A tap while the prompt shows: on REPLAY it plays, anywhere else it only hides the prompt.
+    // True when the tap was the prompt's.
+    function promptTap(evt as WatchUi.ClickEvent) as Boolean {
+        if (!promptActive()) {
+            return false;
+        }
+        var r = _cc as Array<Number>;
+        var xy = evt.getCoordinates();
+        var ds = System.getDeviceSettings();
+        var b = CCDraw.replayButton(ds.screenWidth, ds.screenHeight);
+        var pad = ds.screenHeight / 20;
+        hidePrompt();
+        if (xy[0] >= b[0] - pad && xy[0] <= b[0] + b[2] + pad && xy[1] >= b[1] - pad && xy[1] <= b[1] + b[3] + pad) {
+            openReplay(r, null);
+        }
+        return true;
+    }
+
+    // START while the prompt shows: play it.
+    function promptKey() as Boolean {
+        if (!promptActive()) {
+            return false;
+        }
+        var r = _cc as Array<Number>;
+        hidePrompt();
+        openReplay(r, null);
+        return true;
+    }
+
+    // BACK while the prompt shows: hide it only.
+    function promptBack() as Boolean {
+        if (!promptActive()) {
+            return false;
+        }
+        hidePrompt();
+        return true;
+    }
+
+    // Play a record: in the replay already open, or a new one over the current screen.
+    // at: a fixed moment (seconds) for the simulator's screenshots, else null.
+    function openReplay(r as Array<Number>, at as Float?) as Void {
+        var v = replay;
+        if (v != null) {
+            v.play(r, at);
+            return;
+        }
+        v = new ReplayView(r);
+        v.frozen = at;
+        WatchUi.pushView(v, new ReplayDelegate(v), WatchUi.SLIDE_UP);
+    }
+
     hidden function show(c as Array<Number>, ms as Number, aw as Array<Number>?) as Void {
+        if (promptActive()) {
+            // A new call over a close call prompt: the prompt comes back after it.
+            _ccNext = _cc;
+            _ccNextAt = System.getTimer();
+        }
+        _cc = null;
         _call = c;
         _aw = aw;
         _until = System.getTimer() + ms;
@@ -302,7 +439,12 @@ class PhoneLink {
 
     function expire() as Void {
         _timer = null;
-        _call = null;
+        if (_call != null) {
+            _call = null;
+            promoteCloseCall();
+        } else {
+            _cc = null;
+        }
         WatchUi.requestUpdate();
     }
 
@@ -317,6 +459,7 @@ class PhoneLink {
     function active() as Boolean {
         if (_call != null && (_until - System.getTimer()) <= 0) {
             _call = null;
+            promoteCloseCall();
         }
         return _call != null;
     }
@@ -326,6 +469,7 @@ class PhoneLink {
         if (_call != null) {
             stopTimer();
             _call = null;
+            promoteCloseCall();
             WatchUi.requestUpdate();
         }
     }
@@ -340,9 +484,17 @@ class PhoneLink {
         return false;
     }
 
+    // consumeTap, and a close call prompt's tap (REPLAY plays, elsewhere hides).
+    function consumeTapAt(evt as WatchUi.ClickEvent) as Boolean {
+        return promptTap(evt) || consumeTap();
+    }
+
     // Draw the call over the whole screen. Call last in a view's onUpdate.
     function draw(dc as Dc) as Void {
         if (!active()) {
+            if (promptActive()) {
+                CCDraw.prompt(dc, _cc as Array<Number>);
+            }
             return;
         }
         var c = _call as Array<Number>;
