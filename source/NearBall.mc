@@ -299,6 +299,22 @@ module NB {
         return on < 0.5 ? "just touches" : "touches by " + cmWords(on);
     }
 
+    // The same for the centre line when it is not known which box a serve was for: there is no side to be in or out by.
+    function fromWords(cm as Float) as String {
+        return cm > 0 ? cmWords(cm) + " from" : "on the line";
+    }
+
+    // When a picture was taken, ms from the touch. The ball was on the ground for some ms: a picture taken then (1 ms either
+    // side) shows the touch. The one nearest to it can be half the time between two pictures off, and a fast ball does
+    // 10 cm in 4 ms.
+    function whenWords(ms as Float, ground as Number) as String {
+        if (ms > -1 && ms < ground + 1) {
+            return "TOUCH";
+        }
+        var n = Math.round(ms < 0 ? -ms : ms).toNumber();
+        return n + (ms < 0 ? " ms before" : " ms after");
+    }
+
     function cmWords(cm as Float) as String {
         var n = Math.round(cm < 0 ? -cm : cm).toNumber();
         return n == 0 ? "under 1 cm" : n + " cm";
@@ -369,6 +385,11 @@ class NearBall {
         return "±" + (s < 0.95 ? (s < 0.1 ? 0.1 : s).format("%.1f") : s.format("%.0f")) + " cm";
     }
 
+    // It could be in or out by this line. Not by the centre line when the phone did not know which box a serve was for.
+    function sided() as Boolean {
+        return !dist.equals("on the line") && dist.find(" from") == null;
+    }
+
     // The still at the touch can be shown.
     function still() as Boolean {
         var p = pics;
@@ -403,7 +424,8 @@ class NearBall {
         }
         var travel = Math.toRadians(rec[13] / 100.0);
         var slide = (rec[12] / 100.0 * Math.sin(travel)).toFloat();
-        var s = NB.gapWords(rec[10] / 100.0 - c, slide < 0 ? -slide : slide);
+        var cm = rec[10] / 100.0 - c;
+        var s = sided() ? NB.gapWords(cm, slide < 0 ? -slide : slide) : NB.fromWords(cm);
         return s.equals(dist) ? null : s;
     }
 }

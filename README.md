@@ -183,7 +183,8 @@ the watch, **called or not**, and the last one can be looked at again without th
      (**OUT**, **FAULT**, **IN**, **TOO CLOSE TO CALL**, or a grey **NOT CALLED**) and the distance.
   2. *What the camera saw*: its own pictures, filling the screen, in slow motion
      (*15 ms before*, *7 ms after*).
-  3. *The picture at the touch*, closer: bare for a second, then with the line's outer
+  3. *The picture nearest the touch*, closer (*TOUCH*, or how many ms before or after it
+     the camera took it): bare for a second, then with the line's outer
      edge (lime), its inner edge (thin) and the mark. The edges stay open beside the ball:
      nothing covers the place that is to be judged. *by the paint: 20 cm past* is the
      distance measured from the paint in that picture, when it differs from the one by LineCall's line.

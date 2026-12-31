@@ -201,6 +201,9 @@ function nearDistancesInLineCallsWords(logger as Logger) as Boolean {
     Test.assertEqual(NB.gapWords(-20.0, 1.0), "7 cm inside");
     // Longer than the paint and the ball together, but one end still on it.
     Test.assertEqual(NB.gapWords(-12.0, 3.0), "touches by 9 cm");
+    Test.assertEqual(NB.fromWords(6.2), "6 cm from");
+    Test.assertEqual(NB.fromWords(0.2), "under 1 cm from");
+    Test.assertEqual(NB.fromWords(-1.0), "on the line");
     return true;
 }
 
@@ -360,6 +363,30 @@ function nearByThePaint(logger as Logger) as Boolean {
     Test.assertEqual(b.byPaint() as String, "5 cm past");
     p.paint = 4.2;
     Test.assertEqual(b.byPaint() as String, "touches by 1 cm");
+    Test.assert(b.sided());
+    // The centre line, and the phone did not know which box the serve was for: no side to be past.
+    b.dist = "3 cm from";
+    Test.assert(!b.sided());
+    Test.assertEqual(b.byPaint() as String, "on the line");
+    p.paint = -2.1;
+    Test.assertEqual(b.byPaint() as String, "5 cm from");
+    b.dist = "on the line";
+    Test.assert(!b.sided());
+    return true;
+}
+
+// Under a picture: the touch is only said of one that was taken while the ball was on the ground.
+(:test)
+function nearWhenAPictureWasTaken(logger as Logger) as Boolean {
+    Test.assertEqual(NB.whenWords(0.0, 0), "TOUCH");
+    Test.assertEqual(NB.whenWords(-0.9, 0), "TOUCH");
+    Test.assertEqual(NB.whenWords(0.9, 0), "TOUCH");
+    Test.assertEqual(NB.whenWords(-1.0, 0), "1 ms before");
+    Test.assertEqual(NB.whenWords(-3.9, 5), "4 ms before");
+    Test.assertEqual(NB.whenWords(4.1, 0), "4 ms after");
+    Test.assertEqual(NB.whenWords(4.1, 5), "TOUCH");
+    Test.assertEqual(NB.whenWords(6.2, 5), "6 ms after");
+    Test.assertEqual(NB.whenWords(-16.4, 5), "16 ms before");
     return true;
 }
 

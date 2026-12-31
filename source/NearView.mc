@@ -964,10 +964,10 @@ class NearView extends ReplayView {
         dc.setPenWidth(1);
     }
 
-    // "16 ms before" under a picture that is not the touch.
+    // "TOUCH", or "16 ms before" under a picture that was not taken then. The one nearest to the touch is lime.
     hidden function when(dc as Dc, w as Number, h as Number, p as NearPics) as Void {
-        var ms = Math.round(p.time(_k) * 1000).toNumber();
-        var s = _k == 0 ? "TOUCH" : (ms < 0 ? -ms : ms) + (ms < 0 ? " ms before" : " ms after");
+        var f = _b.flight;
+        var s = NB.whenWords(p.time(_k) * 1000, f == null ? 0 : f[1]);
         label(dc, w, h, (h * 0.88).toNumber(), (h * 0.052).toNumber(), s, _k == 0 ? CC.LIME : CC.INK5);
     }
 
