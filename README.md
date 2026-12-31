@@ -16,8 +16,9 @@ Besides best-of-3/5/unlimited sets, it has two standalone tiebreak formats:
 | Tap **top half** | Point to the opponent ("THEM") |
 | Tap **bottom half** | Point to me ("ME") |
 | Tap the **middle band** (±32 px) | Nothing. It's a dead zone, so a sloppy tap on the line doesn't score |
+| Tap **▶ REPLAY** in the middle band (0.8.0) | The replay of the last ball near a line (it is there once LineCall sent one) |
 | **BACK** (bottom button) or swipe right from the left edge | Undo the last point (up to 50) |
-| **START** (top button) or hold BACK | Match menu: Pause/Resume, End match, Swap server (before the first point), LineCall scoring, Close calls, Back to score |
+| **START** (top button) or hold BACK | Match menu: Pause/Resume, Replay near line, End match, Swap server (before the first point), LineCall scoring, Balls near a line (Close calls until LineCall sent one), Back to score |
 
 * A second tap within 0.4 s is ignored (double taps, sweat smears).
 * The watch buzzes once for a point, twice for a game, three times for **change ends**, and long for a set or match.
@@ -165,6 +166,63 @@ the recent list and the match menu item.
 
 ![close calls](docs/screenshots/closecall/contact-sheet.jpg)
 
+### Balls near a line (0.8.0)
+
+With LineCall 0.6.0 or later (Settings > Garmin watch > *Replay on the watch*, on by
+default) every ball that landed near a line at the phone's end or the far one comes to
+the watch, **called or not**, and the last one can be looked at again without the phone:
+
+* **▶ REPLAY** in the middle of the score screen: a lime pill for 20 s after the ball
+  landed, then a round button that stays. Its bright part is how much of the camera's
+  pictures has come. No buzz and no prompt. A tap a little above or below it opens the
+  replay as well and never scores.
+* **The replay**, by itself, about 10 s:
+  1. *The flight LineCall measured*, drawn, at half speed: over the net, onto the court,
+     away again. Then **from above, to scale**: the mark, its error, the line, the word
+     (**OUT**, **FAULT**, **IN**, **TOO CLOSE TO CALL**, or a grey **NOT CALLED**) and the distance.
+  2. *What the camera saw*: its own pictures, filling the screen, in slow motion
+     (*15 ms before*, *7 ms after*).
+  3. *The picture at the touch*, closer: bare for a second, then with the line's outer
+     edge (lime), its inner edge (thin) and the mark. The edges stay open beside the ball:
+     nothing covers the place that is to be judged. *by the paint: 20 cm past* is the
+     distance measured from the paint in that picture, when it differs from the one by LineCall's line.
+* **Hands on**: tap the left or right side for one picture back or on, the middle to stop
+  and play, swipe up or down for the drawing from above and back, START from the
+  beginning, BACK closes. Left alone it closes after 75 s.
+* **Also** in the match menu: *Replay near line* (second entry) and *Balls near a line*,
+  the last 8, kept across matches. Their pictures are kept for the newest 3 and until the app closes.
+* **Play goes on**: a point LineCall awards while a replay is open is scored under it. A new
+  call closes a replay nobody has touched for 20 s; before that it shows over it and the replay is back after it.
+* The far end of the court is measured with a few camera dots only: *rough* stands with it.
+* The watch **only receives**. It cannot overrule a call (that is on the phone). Messages
+  that cross between phone and watch can freeze a watch app
+  ([Garmin bug report CIQQA-4866](https://forums.garmin.com/developer/connect-iq/i/bug-reports/instinct-2-watch-app-stops-drawing-and-stops-receiving-phone-messages-iq-when-phone-and-watch-messages-cross)),
+  and a frozen score is worse than a call that is judged on the phone.
+* *Send test call* in LineCall also sends a drawn ball near a line with pictures: the way
+  to try this at home. LineCall's settings then say how long the pictures took.
+
+**Messages.** `source/NearBall.mc` describes every field at its top (the phone's side is
+`watch/WatchBall.kt` and `watch/WatchPictures.kt` in linecall-android; change both together):
+
+* `{"t": "nb", ...}`: one ball. The 17 integers of a close call record (kind 5 = not called),
+  its flight as 25 integers (three numbers for each power of the time, before and after the touch, in the line's own
+  frame), and the phone's own words for the call, the distance and the line. A few hundred bytes.
+* `{"t": "np", ...}`: a piece of its pictures, 2,000 bytes of records as base64 text. At most 128 x 128 dots a
+  picture, the court once and for each picture only the 4 x 4 squares that differ from it. The
+  picture at the touch comes first. A real ball takes 3 to 6 pieces for 8 to 22 pictures (5 to 11 KB).
+
+**What it costs the watch.** A Venu 3 stops an app that takes more than 240,000 steps (bytecodes) in one
+callback, and the pictures of one ball take up to a million. So a piece is only kept when it comes and is
+drawn in goes of 80,000 steps, one with a message or a second of the score screen, 30,000 between
+two frames of a replay (`NB.STEPS`, `NB.STEPS_FRAME`, `NB.COST`). Measured in the simulator, by letting a loop of a known
+length run after the call until the watchdog stops it: a frame of the drawn flight up to
+26,000, a picture 5,000, the picture with its lines 8,000, a message with its go up to 77,000. Peak memory with six
+balls: 199 KB of 782 KB; the pictures are in the graphics pool (4 MB), at most two balls' at a time, up to 0.75 MB each.
+
+Simulator screenshots (`docs/screenshots/near/`, from `scenario-near.sh`, with the drawn test ball):
+
+![balls near a line](docs/screenshots/near/contact-sheet.jpg)
+
 ## Setup and who serves
 
 Setup is one screen with only the options that apply:
@@ -232,10 +290,15 @@ tools/sim/build-inject.sh && tools/sim/run-sim.sh bin/rallytally-inject-venu3.pr
 tools/sim/build-inject.sh venu3 inject-auto && tools/sim/run-sim.sh bin/rallytally-inject-auto-venu3.prg venu3 tools/sim/out/auto tools/sim/scripts/scenario-autoscore.sh
 # Close call replays (0.7.0): prompts, live and frozen replays of every verdict, the recent list
 tools/sim/build-inject.sh venu3 inject-cc && WAIT=10 tools/sim/run-sim.sh bin/rallytally-inject-cc-venu3.prg venu3 tools/sim/out/closecall tools/sim/scripts/scenario-closecall.sh
+# Balls near a line (0.8.0): the button, the replay while the pictures still come, every phase, the list, the menu.
+# tools/sim/near-data.py makes the injected balls (and test/NearFix.mc) from what LineCall's WatchPicturesTest writes.
+tools/sim/build-inject.sh venu3 inject-near && WAIT=10 tools/sim/run-sim.sh bin/rallytally-inject-near-venu3.prg venu3 tools/sim/out/near tools/sim/scripts/scenario-near.sh
 # The real LineCall app on an Android emulator (debug build with -PwatchTethered=true) over the simulator's ADB bridge
 adb forward tcp:7381 tcp:7381
 NET=host tools/sim/run-sim.sh bin/rallytally-venu3.prg venu3 tools/sim/out/bridge tools/sim/scripts/bridge-linecall.sh
 #   then in LineCall: Settings > Garmin watch > Send test call (or open linecall-debug://watch-test)
+# The same with balls near a line and their pictures; LineCall must be running first
+NET=host WAIT=10 tools/sim/run-sim.sh bin/rallytally-venu3.prg venu3 tools/sim/out/bridge-near tools/sim/scripts/bridge-near.sh
 ```
 
 End to end on 7 Dec 2026 (LineCall debug on an Android 16 emulator, this build in
@@ -254,7 +317,9 @@ APIs, and `test/TennisMatchTests.mc` has its tests. `MatchController.mc`
 handles the engine, recording, FIT fields, clock and vibration. The UI is in
 `SetupView` (setup + option pickers), `ServeView` (who serves first),
 `ScoreView`/`ScoreDelegate` and `SummaryView`; `Ui.mc` has the colours and the
-round-screen helpers that keep text and buttons inside the circle.
+round-screen helpers that keep text and buttons inside the circle. `CloseCall.mc`
+and `ReplayView.mc` are the close call replay, `NearBall.mc` (messages, pictures) and
+`NearView.mc` (camera, replay, button) the balls near a line.
 
 ## Sideload onto the Venu 3 (USB cable, Linux)
 
@@ -267,6 +332,7 @@ round-screen helpers that keep text and buttons inside the circle.
 
 ## Known gaps
 
+* Balls near a line (0.8.0) are checked with unit tests, with real balls of a filmed match in the simulator, and end to end: LineCall on an Android emulator judged a filmed match and its balls came to the simulator over the ADB bridge with their pictures. Not yet on the watch itself. Still to see there: how smooth the drawn flight is, and how long the pictures take over Bluetooth. Garmin's phone library makes the bridge as slow as it takes Bluetooth to be (600 bytes a second): 14 to 18 s for all pictures of a ball, about 8 s until the one at the touch. On real watches others measured [about 2 s a message](https://forums.garmin.com/developer/connect-iq/f/discussion/316906/sending-data-from-android-to-watch-is-too-slow), which would make it 7 to 13 s. The drawn flight needs no pictures and plays at once. In the simulator START does not choose an entry of the match menu; tap it.
 * Close call replays (0.7.0) are checked with unit tests (LineCall's own records) and injected messages in the simulator, not yet on the watch itself: the frame rate of the 3D part on the real Venu 3 is still to see (it draws about 15 frames a second, with each record's shapes built once).
 * LineCall scoring (0.6.0) is checked with unit tests and injected messages in the simulator (`tools/sim/scripts/scenario-autoscore.sh`), not yet on court. It is off until you pick your end in the match menu.
 * LineCall calls (0.5.0) are checked in the simulator (injected calls, and LineCall's debug build over the simulator's ADB bridge); the real phone-to-watch time over Bluetooth is not measured yet. The watch must have Rally Tally open, and Garmin Connect must be running on the phone. Calls show over the setup, coin, score and summary screens; over the match menu the watch only buzzes.
