@@ -328,7 +328,20 @@ round-screen helpers that keep text and buttons inside the circle. `CloseCall.mc
 and `ReplayView.mc` are the close call replay, `NearBall.mc` (messages, pictures) and
 `NearView.mc` (camera, replay, button) the balls near a line.
 
+## Update the watch through the Connect IQ store (private beta)
+
+This is how the app on the watch is updated; it needs no cable.
+
+1. Build the store package for both watches (`build.sh` makes only the `.prg` files; `*.iq` stays out of git):
+   `"$(cat ~/.Garmin/ConnectIQ/current-sdk.cfg)/bin/monkeyc" -e -f monkey.jungle -o bin/rallytally-X.Y.Z.iq -y ~/.config/garmin-ciq/developer_key.der -w`. It must end with *2 OUT OF 2 DEVICES BUILT*.
+2. On the app's page in the Connect IQ store, signed in as the developer: *Upload New Version*, choose the `.iq`, type the version of `manifest.xml`, then *Upload and publish*. Despite its name the button keeps a beta private.
+3. The next page must say *Beta App*, *Status: Verified*, *Signature: Verified*, the version and both watches. Write *What's New*, then *Submit*.
+4. *Upload New Version* now shows it as the latest app version; the store page itself can lag behind.
+5. On the phone, open the Connect IQ app: it offers the update, or takes it by itself when its automatic updates are on. Then look at the watch: the setup screen shows the version it runs under START (`v0.8.0`). Trust that one; developers report that the phone app can say a version is installed [before the watch has it](https://forums.garmin.com/developer/connect-iq/f/connect-iq-web-store/412136/users-not-being-able-to-update-app-to-latest-version-connect-iq-pushes-installs-old-versions).
+
 ## Sideload onto the Venu 3 (USB cable, Linux)
+
+Only for trying a build that is not in the store.
 
 1. `./build.sh` (output: `bin/rallytally-venu3.prg`).
 2. Plug the Venu 3 into the PC with its charging cable and wake the watch. It connects as an MTP device. Open it once in the file manager (it shows as *Venu 3*) so GVFS mounts it, or run `gio mount -li | grep -i -A3 garmin`.
