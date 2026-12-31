@@ -35,6 +35,6 @@ for b in $(seq 0 $(( BALLS - 1 ))); do
   done
 done
 at $(( 45000 + 13000 * BALLS + 1300 )); shot 90-list
-wtap 227 300 3; shot 91-from-the-list
-back_btn 1.5; back_btn 1.5; start_btn 2.5; shot 92-match-menu
+wtap 227 150 3; shot 91-from-the-list
+back_btn 1.5; start_btn 2.5; shot 92-match-menu   # one BACK: from the list it opened over the score
 wtap 227 260 1.5; shot 93-from-the-menu

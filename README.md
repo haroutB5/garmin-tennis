@@ -192,9 +192,12 @@ the watch, **called or not**, and the last one can be looked at again without th
   and play, swipe up or down for the drawing from above and back, START from the
   beginning, BACK closes. Left alone it closes after 75 s.
 * **Also** in the match menu: *Replay near line* (second entry) and *Balls near a line*,
-  the last 8, kept across matches. Their pictures are kept for the newest 3 and until the app closes.
-* **Play goes on**: a point LineCall awards while a replay is open is scored under it. A new
-  call closes a replay nobody has touched for 20 s; before that it shows over it and the replay is back after it.
+  the last 8 in the order they landed, kept across matches. Their pictures are kept for the newest 3 (and the one
+  that is open) and until the app closes. During a match BACK on a ball opened from the list leads to the score.
+* **Play goes on**: a call shows over an open replay at once, and a point LineCall awards is scored under it. The
+  replay stands still meanwhile and goes on where it was. A tap, a swipe, START or BACK while the call shows only hides
+  the call. A replay nobody has touched for 20 s closes with the next call or point: the score is there again, with BACK = UNDO.
+  (For 0.7 s after a replay closed by itself the score screen takes no tap or button: it was meant for the replay.)
 * The far end of the court is measured with a few camera dots only: *rough* stands with it.
 * The watch **only receives**. It cannot overrule a call (that is on the phone). Messages
   that cross between phone and watch can freeze a watch app
@@ -295,6 +298,8 @@ tools/sim/build-inject.sh venu3 inject-cc && WAIT=10 tools/sim/run-sim.sh bin/ra
 # Balls near a line (0.8.0): the button, the replay while the pictures still come, every phase, the list, the menu.
 # tools/sim/near-data.py makes the injected balls (and test/NearFix.mc) from what LineCall's WatchPicturesTest writes.
 tools/sim/build-inject.sh venu3 inject-near && WAIT=10 tools/sim/run-sim.sh bin/rallytally-inject-near-venu3.prg venu3 tools/sim/out/near tools/sim/scripts/scenario-near.sh
+# Play goes on while a replay is open (0.8.0): calls and points over it, hidden by a tap or BACK, closed when left alone, from the list
+tools/sim/build-inject.sh venu3 inject-over && WAIT=10 tools/sim/run-sim.sh bin/rallytally-inject-over-venu3.prg venu3 tools/sim/out/over tools/sim/scripts/scenario-over.sh
 # The real LineCall app on an Android emulator (debug build with -PwatchTethered=true) over the simulator's ADB bridge
 adb forward tcp:7381 tcp:7381
 NET=host tools/sim/run-sim.sh bin/rallytally-venu3.prg venu3 tools/sim/out/bridge tools/sim/scripts/bridge-linecall.sh

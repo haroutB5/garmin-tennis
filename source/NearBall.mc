@@ -171,8 +171,9 @@ module NB {
         return null;
     }
 
-    // A new ball first in the list; a ball that is there keeps its place and pictures and takes the new words.
-    // True when it is a new one.
+    // A new ball goes before the ones that landed earlier: one that LineCall could not send at first may come after a
+    // later one, and the button is for the last one played. A ball that is there keeps its place and pictures and
+    // takes the new words. True when it is a new one.
     function keep(b as NearBall) as Boolean {
         var old = byId(b.id);
         if (old != null) {
@@ -180,18 +181,40 @@ module NB {
             store();
             return false;
         }
-        var l = [b] as Array<NearBall>;
+        var l = [] as Array<NearBall>;
         var was = list();
-        for (var i = 0; i < was.size() && l.size() < KEEP; i++) {
+        var i = 0;
+        while (i < was.size() && was[i].rec[16] > b.rec[16]) {
             l.add(was[i]);
-            if (l.size() > KEEP_PICS) {
-                was[i].pics = null;
+            i++;
+        }
+        if (l.size() >= KEEP) {
+            return false;   // older than all that are kept
+        }
+        l.add(b);
+        for (; i < was.size() && l.size() < KEEP; i++) {
+            l.add(was[i]);
+        }
+        for (i = KEEP_PICS; i < l.size(); i++) {
+            if (l[i] != open) {
+                l[i].pics = null;
             }
         }
         balls = l;
         store();
         tidy();
         return true;
+    }
+
+    // Whether a ball's pictures are kept: the newest few, and the one that is being looked at.
+    function wanted(b as NearBall) as Boolean {
+        var l = list();
+        for (var i = 0; i < l.size() && i < KEEP_PICS; i++) {
+            if (l[i] == b) {
+                return true;
+            }
+        }
+        return b == open;
     }
 
     function store() as Void {
@@ -226,6 +249,9 @@ module NB {
         if (total <= 0) {
             b.none = true;
             return b;
+        }
+        if (!wanted(b)) {
+            return null;
         }
         var first = CC.num(d.get("i") as Object?);
         var n = CC.num(d.get("j") as Object?);

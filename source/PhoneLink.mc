@@ -36,7 +36,8 @@ import Toybox.WatchUi;
 //
 // 0.8.0, balls near a line (NearBall.mc): "nb" carries one ball as it was
 // measured, "np" a piece of the camera's pictures of it. They do not prompt:
-// the score screen's button and the match menu open the last one's replay.
+// the score screen's button and the match menu open the last one's replay. A call
+// or a point covers an open replay while it shows, as it covers any other screen.
 module Call {
     const IN = 0;
     const OUT = 1;
@@ -176,6 +177,9 @@ module Call {
 // Owns the phone-message registration, the call on screen and its one expiry
 // timer (with ScoreView's two timers that is 3, the Connect IQ limit).
 class PhoneLink {
+    // This long after a replay closed by itself the score screen takes no tap or button.
+    const CLOSED_MS = 700;
+
     hidden var _call as Array<Number>? = null;
     hidden var _until as Number = 0;
     hidden var _timer as Timer.Timer? = null;
@@ -199,6 +203,8 @@ class PhoneLink {
     var replay as ReplayView? = null;
     // The score screen a replay was opened over: a point LineCall awards meanwhile is still scored.
     var under as ScoreView? = null;
+    // When a replay closed without the player asking for it.
+    hidden var _closedAt as Number? = null;
 
     function initialize() {
     }
@@ -275,7 +281,8 @@ class PhoneLink {
             if (r >= 0 && ctl != null && sv != null) {
                 ev = ctl.pointWith(r, false);
                 auto.applied(r, System.getTimer(), ctl.match);
-                if ((ev & Tennis.EV_MATCH) == 0) {
+                // (Under a replay nobody sees it, and its timer would be one more than an app may have.)
+                if ((ev & Tennis.EV_MATCH) == 0 && sv == scoreView) {
                     sv.flash(r);
                 }
             }
@@ -284,9 +291,10 @@ class PhoneLink {
                 System.println("PhoneLink award " + (a[0] == Auto.NEAR ? "NEAR" : "FAR") + " " + Auto.reasonWord(a[1]) + " n=" + a[2] + " -> " + r);
             }
         }
-        // A new call while a replay nobody has touched for a while is open: play has gone on, the score is wanted.
-        if (c != null && open != null && open.idleMs() > NV.PLAY_MS) {
-            WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
+        // A new call or point while a replay nobody has touched for a while is open: play has gone on, the score is
+        // wanted. Before that it shows over the replay, which goes on after it.
+        if ((c != null || r >= 0) && open != null && open.idleMs() > NV.PLAY_MS) {
+            closeReplay(WatchUi.SLIDE_IMMEDIATE);
             open = null;
         }
         var shown = r >= 0 || r == Auto.SKIP_ENDS;
@@ -314,7 +322,7 @@ class PhoneLink {
         }
         if (r >= 0 && ctl != null && (ev & Tennis.EV_MATCH) != 0) {
             if (open != null) {
-                WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
+                closeReplay(WatchUi.SLIDE_IMMEDIATE);
             }
             ctl.pause();
             showSummary(ctl);
@@ -324,6 +332,7 @@ class PhoneLink {
     // A ball near a line, or a piece of its pictures. No buzz and no prompt: play goes on, the button is there.
     hidden function nearBall(d as Dictionary) as Void {
         var b;
+        var words = false;
         if ((d.get("t") as String).equals("nb")) {
             b = NB.parse(d);
             if (b == null) {
@@ -333,10 +342,13 @@ class PhoneLink {
             b.cameAt = w <= 0 || Time.now().value() - w <= NB.FRESH_S ? System.getTimer() : 0;
             if (NB.keep(b)) {
                 received++;
-            } else {
-                b = NB.byId(b.id);
             }
-            System.println("PhoneLink near ball " + (b as NearBall).word + " " + (b as NearBall).dist + " t=" + System.getTimer());
+            b = NB.byId(b.id);
+            if (b == null) {
+                return;
+            }
+            words = true;
+            System.println("PhoneLink near ball " + b.word + " " + b.dist + " t=" + System.getTimer());
         } else {
             b = NB.piece(d);
             if (b == null) {
@@ -350,9 +362,22 @@ class PhoneLink {
         }
         var v = replay;
         if (v != null && v instanceof NearView && v.ball() == b) {
-            v.changed();
+            v.changed(words);
         }
         WatchUi.requestUpdate();
+    }
+
+    // Closes the open replay without the player having asked for it.
+    function closeReplay(slide as WatchUi.SlideType) as Void {
+        _closedAt = System.getTimer();
+        WatchUi.popView(slide);
+    }
+
+    // A replay has just closed by itself: a tap or BACK that comes now was meant for it, and on the score screen
+    // it would score or take back a point.
+    function justClosed() as Boolean {
+        var t = _closedAt;
+        return t != null && System.getTimer() - t < CLOSED_MS;
     }
 
     // The replay of a ball near a line, over the screen that is open (in place of another replay).
@@ -549,8 +574,8 @@ class PhoneLink {
         }
     }
 
-    // On screens where a tap would change something unseen (setup, coin, summary):
-    // the first tap only hides the call. True when it did.
+    // On screens where a tap would change something unseen (setup, coin, summary) or
+    // is not for the score (a replay): the first tap only hides the call. True when it did.
     function consumeTap() as Boolean {
         if (active()) {
             dismiss();
@@ -606,7 +631,10 @@ class PhoneLink {
                 } else {
                     top = "POINT " + name;
                 }
-                bottom = "BACK = UNDO";
+                // Over a replay BACK only hides the call.
+                if (replay == null) {
+                    bottom = "BACK = UNDO";
+                }
             } else if (r == Auto.SKIP_ENDS) {
                 if (k == Call.POINT) {
                     bg = Call.AMBER_BG;

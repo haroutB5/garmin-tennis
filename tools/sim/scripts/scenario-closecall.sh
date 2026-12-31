@@ -38,8 +38,7 @@ wtap 227 300 2.5             # the second row: plays it
 shot 86-replay-from-list-2s
 sleep 4
 shot 87-replay-from-list-end
-back_btn 1.0
-back_btn 1.0                 # list -> score
+back_btn 1.0                 # -> score (from the list it opened over the score)
 start_btn 1.5                # the match menu: "Close calls"
 shot 88-match-menu
 drag 227 330 120 1.5

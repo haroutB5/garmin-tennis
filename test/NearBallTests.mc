@@ -59,6 +59,48 @@ class NearPicsT extends NearPics {
     }
 }
 
+// The replay with a look inside.
+(:test)
+class NearViewT extends NearView {
+    function initialize(b as NearBall) {
+        NearView.initialize(b);
+    }
+
+    function scene() as CCScene {
+        return _s;
+    }
+
+    function under() as Boolean {
+        return covered();
+    }
+
+    // Seconds into the part that plays.
+    function playAt() as Float {
+        return now();
+    }
+
+    // As if it was last touched ms ago.
+    function touchedFor(ms as Number) as Void {
+        _touched = System.getTimer() - ms;
+    }
+
+    // As if the call that covers it had come ms earlier.
+    function since(ms as Number) as Void {
+        _coveredAt -= ms;
+    }
+}
+
+(:test)
+class PhoneLinkT extends PhoneLink {
+    function initialize() {
+        PhoneLink.initialize();
+    }
+
+    function closedFor(ms as Number) as Void {
+        _closedAt = System.getTimer() - ms;
+    }
+}
+
 (:test)
 function nearReadsWhatLineCallSays(logger as Logger) as Boolean {
     var d = NearFix.nearBall(0);
@@ -165,6 +207,136 @@ function nearKeepsTheLastFew(logger as Logger) as Boolean {
     Test.assert(l[0].pics == null && !l[0].coming());
     NB.forgetAll();
     Test.assertEqual(NB.list().size(), 0);
+    return true;
+}
+
+// The last ball PLAYED is the one the button is for: one that comes late (the watch was away, its pictures had to wait)
+// goes behind those that landed after it.
+(:test)
+function nearInTheOrderTheyLanded(logger as Logger) as Boolean {
+    NB.forgetAll();
+    var ids = [5, 8, 6, 7] as Array<Number>;
+    for (var i = 0; i < ids.size(); i++) {
+        Test.assert(NB.keep(NearT.other(ids[i])));
+    }
+    Test.assertEqual((NB.last() as NearBall).id, 8);
+    var l = NB.list();
+    for (var i = 0; i < 4; i++) {
+        Test.assertEqual(l[i].id, 8 - i);
+    }
+    // In the same second: the one that came last.
+    var d = NearFix.nearBall(0);
+    d.put("b", 80);
+    var r = d.get("r") as Array<Number>;
+    r[16] = l[0].rec[16];
+    Test.assert(NB.keep(NB.parse(d) as NearBall));
+    Test.assertEqual((NB.last() as NearBall).id, 80);
+    // Older than all that are kept: not taken, and nothing goes for it.
+    for (var i = 9; NB.list().size() < NB.KEEP; i++) {
+        NB.keep(NearT.other(i));
+    }
+    var last = NB.list()[NB.KEEP - 1].id;
+    Test.assert(!NB.keep(NearT.other(1)));
+    Test.assert(NB.byId(1) == null);
+    Test.assertEqual(NB.list()[NB.KEEP - 1].id, last);
+    NB.forgetAll();
+    return true;
+}
+
+// Pictures are kept for the newest few and for the ball that is being looked at; those of others are not taken.
+(:test)
+function nearPicturesOfTheOpenBall(logger as Logger) as Boolean {
+    NB.forgetAll();
+    var a = NearT.other(1);
+    NB.keep(a);
+    Test.assert(NB.piece(NearT.piece(0, 1)) == a);
+    NB.open = a;
+    for (var i = 2; i <= NB.KEEP_PICS + 2; i++) {
+        NB.keep(NearT.other(i));
+    }
+    Test.assert(a.pics != null);
+    Test.assert(NB.wanted(a));
+    Test.assert(NB.piece(NearT.piece(1, 1)) == a);
+    // One further down that nobody looks at.
+    Test.assert(!NB.wanted(NB.byId(2) as NearBall));
+    Test.assert(NB.piece(NearT.piece(0, 2)) == null);
+    Test.assert((NB.byId(2) as NearBall).pics == null);
+    // Closed: with the next ball they go too.
+    NB.open = null;
+    NB.keep(NearT.other(20));
+    Test.assert(a.pics == null);
+    NB.forgetAll();
+    return true;
+}
+
+// Its call taken back while the replay is open: the mark and its line take the colours of the new words, and the
+// replay goes on where it is.
+(:test)
+function nearNewWordsInAnOpenReplay(logger as Logger) as Boolean {
+    NB.forgetAll();
+    var b = NearT.ball();
+    NB.keep(b);
+    var v = new NearViewT(b);
+    v.restart();
+    var was = v.scene();
+    Test.assert(!was.unsure);
+    var d = NearFix.nearBall(0);
+    var r = d.get("r") as Array<Number>;
+    r[1] = 4;   // too close to call
+    d.put("h", "TOO CLOSE");
+    Test.assert(!NB.keep(NB.parse(d) as NearBall));
+    Test.assert(!v.scene().unsure);
+    var t = v.playAt();
+    v.changed(true);
+    Test.assert(v.scene() != was && v.scene().unsure);
+    Test.assert(v.playAt() >= t && v.playAt() < t + 1.0);
+    // Pictures alone build nothing anew.
+    was = v.scene();
+    v.changed(false);
+    Test.assert(v.scene() == was);
+    v.onHide();
+    NB.forgetAll();
+    return true;
+}
+
+// A call covers an open replay while it shows; the replay stands still under it and goes on from there.
+(:test)
+function nearUnderACall(logger as Logger) as Boolean {
+    NB.forgetAll();
+    var b = NearT.ball();
+    NB.keep(b);
+    var v = new NearViewT(b);
+    v.restart();
+    Test.assert(!v.under());
+    var l = phoneLink();
+    l.handle({"t" => "call", "c" => "OUT", "m" => 30});
+    Test.assert(l.active());
+    var t = v.playAt();
+    Test.assert(v.under());
+    v.since(3000);
+    // Hidden by a tap: three seconds under it do not count, and the tap says that somebody is looking.
+    v.touchedFor(30000);
+    Test.assert(v.idleMs() >= 30000);
+    Test.assert(v.hidesCall());
+    Test.assert(v.idleMs() < 1000);
+    Test.assert(!l.active());
+    Test.assert(!v.under());
+    Test.assert(v.playAt() < t - 2.5);
+    Test.assert(!v.hidesCall());
+    v.onHide();
+    NB.forgetAll();
+    return true;
+}
+
+// A replay that closed by itself: what was meant for it does not score a moment later.
+(:test)
+function nearJustClosed(logger as Logger) as Boolean {
+    var l = new PhoneLinkT();
+    Test.assert(!l.justClosed());
+    l.closedFor(100);
+    Test.assert(l.justClosed());
+    l.closedFor(l.CLOSED_MS + 1);
+    Test.assert(!l.justClosed());
     return true;
 }
 

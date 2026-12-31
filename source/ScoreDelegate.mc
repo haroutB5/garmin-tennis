@@ -23,6 +23,9 @@ class ScoreDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onTap(evt as WatchUi.ClickEvent) as Boolean {
+        if (phoneLink().justClosed()) {
+            return true;
+        }
         // A close call prompt: REPLAY plays it, a tap elsewhere only hides it (it does not score).
         if (phoneLink().promptTap(evt)) {
             return true;
@@ -84,7 +87,7 @@ class ScoreDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onBack() as Boolean {
-        if (phoneLink().promptBack()) {
+        if (phoneLink().justClosed() || phoneLink().promptBack()) {
             return true;
         }
         phoneLink().dismiss();
@@ -98,7 +101,7 @@ class ScoreDelegate extends WatchUi.BehaviorDelegate {
 
     function onKey(evt as WatchUi.KeyEvent) as Boolean {
         if (evt.getKey() == WatchUi.KEY_ENTER) {
-            if (phoneLink().promptKey()) {
+            if (phoneLink().justClosed() || phoneLink().promptKey()) {
                 return true;
             }
             openMatchMenu(_c);

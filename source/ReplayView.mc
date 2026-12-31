@@ -193,6 +193,10 @@ class ReplayView extends WatchUi.View {
     hidden var _t0 as Number = 0;
     hidden var _timer as Timer.Timer? = null;
     hidden var _fast as Boolean = false;
+    // Since when a call has covered the replay, 0 when none does.
+    hidden var _coveredAt as Number = 0;
+    // When it was last touched (or opened).
+    hidden var _touched as Number = 0;
     // Simulator screenshots: draw this moment (seconds) instead of the clock.
     var frozen as Float? = null;
 
@@ -248,22 +252,58 @@ class ReplayView extends WatchUi.View {
     }
 
     function restart() as Void {
-        _t0 = System.getTimer();
+        touch();
+        _t0 = _touched;
+        _coveredAt = 0;
         startTimer(CCReplay.FRAME_MS);
         WatchUi.requestUpdate();
+    }
+
+    // A call from LineCall covers the replay while it shows: play has gone on, so it is seen at once. The replay stands
+    // still under it and goes on from there.
+    hidden function covered() as Boolean {
+        var on = phoneLink().active();
+        var at = System.getTimer();
+        if (!on && _coveredAt != 0) {
+            later(at - _coveredAt);
+            _coveredAt = 0;
+        } else if (on && _coveredAt == 0) {
+            _coveredAt = at;
+        }
+        return on;
+    }
+
+    // A tap or a button while a call covers the replay only hides that. True when it did.
+    function hidesCall() as Boolean {
+        if (!phoneLink().consumeTap()) {
+            return false;
+        }
+        touch();
+        return true;
+    }
+
+    // All that is measured from a moment starts ms later.
+    hidden function later(ms as Number) as Void {
+        _t0 += ms;
     }
 
     function ended() as Boolean {
         return frozen == null && now() >= CCReplay.END;
     }
 
+    // Something was touched.
+    hidden function touch() as Void {
+        _touched = System.getTimer();
+    }
+
     // How long nothing was touched, ms.
     function idleMs() as Number {
-        return System.getTimer() - _t0;
+        return System.getTimer() - _touched;
     }
 
     // Straight to the end ("from above").
     function skip() as Void {
+        touch();
         _t0 = System.getTimer() - (CCReplay.END * 1000).toNumber() - 1;
         WatchUi.requestUpdate();
     }
@@ -299,6 +339,10 @@ class ReplayView extends WatchUi.View {
     // Frames while it plays; after the end a slow tick that draws nothing new
     // (it feeds the simulator's injected messages only).
     function tick() as Void {
+        if (covered()) {
+            simInjectTick();
+            return;
+        }
         if (_fast && frozen == null) {
             WatchUi.requestUpdate();
             if (now() > CCReplay.END + 0.1) {
@@ -312,6 +356,10 @@ class ReplayView extends WatchUi.View {
     }
 
     function onUpdate(dc as Dc) as Void {
+        if (covered()) {
+            phoneLink().draw(dc);
+            return;
+        }
         var w = dc.getWidth();
         var h = dc.getHeight();
         var t = now();
@@ -334,8 +382,8 @@ class ReplayView extends WatchUi.View {
         if (ended()) {
             CCDraw.small(dc, w / 2, (h * 0.925).toNumber(), h, "TAP = AGAIN");
         }
-        // LineCall's calls and prompts are not drawn over a replay (they buzz;
-        // a prompt shows when the replay closes, while it is fresh).
+        // A close call's prompt is not drawn over a replay (it buzzes, and
+        // shows when the replay closes, while it is fresh).
         CCDraw.tools = false;
     }
 
@@ -597,7 +645,7 @@ class ReplayView extends WatchUi.View {
 }
 
 // Input on the replay: a tap skips to the end, or plays it again from the end;
-// START plays it again; BACK closes it.
+// START plays it again; BACK closes it. While a call covers it, each only hides that.
 class ReplayDelegate extends WatchUi.BehaviorDelegate {
     hidden var _v as ReplayView;
 
@@ -607,6 +655,9 @@ class ReplayDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onTap(evt as WatchUi.ClickEvent) as Boolean {
+        if (_v.hidesCall()) {
+            return true;
+        }
         if (_v.ended() || _v.frozen != null) {
             _v.frozen = null;
             _v.restart();
@@ -618,8 +669,10 @@ class ReplayDelegate extends WatchUi.BehaviorDelegate {
 
     function onKey(evt as WatchUi.KeyEvent) as Boolean {
         if (evt.getKey() == WatchUi.KEY_ENTER) {
-            _v.frozen = null;
-            _v.restart();
+            if (!_v.hidesCall()) {
+                _v.frozen = null;
+                _v.restart();
+            }
             return true;
         }
         return false;
@@ -630,7 +683,9 @@ class ReplayDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onBack() as Boolean {
-        WatchUi.popView(WatchUi.SLIDE_DOWN);
+        if (!_v.hidesCall()) {
+            WatchUi.popView(WatchUi.SLIDE_DOWN);
+        }
         return true;
     }
 }
@@ -755,6 +810,11 @@ class CCMenuDelegate extends WatchUi.Menu2InputDelegate {
         if (r == null) {
             WatchUi.popView(WatchUi.SLIDE_DOWN);
             return;
+        }
+        // In a match the replay opens over the score screen, not over this list: LineCall's points are scored only there
+        // (and under a replay), and a replay that closes by itself must not leave the list in the way.
+        if (phoneLink().under != null) {
+            WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
         }
         var b = (item as CCItem).ball;
         if (b != null) {

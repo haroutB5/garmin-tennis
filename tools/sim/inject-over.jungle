@@ -1,0 +1,6 @@
+# Simulator build with LineCall's calls and points over an open replay (tools/sim/inject-over/SimInjectOver.mc):
+#   tools/sim/build-inject.sh venu3 inject-over
+project.manifest = ../../manifest.xml
+base.sourcePath = ../../source;inject-over;inject-near/NearData.mc
+base.resourcePath = ../../resources
+base.excludeAnnotations = no_inject

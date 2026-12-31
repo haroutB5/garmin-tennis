@@ -297,7 +297,6 @@ class NearView extends ReplayView {
     // Goes on by itself until something is touched; the slow motion was shown once.
     hidden var _auto as Boolean = true;
     hidden var _seen as Boolean = false;
-    hidden var _touched as Number = 0;
     hidden var _fixed as Boolean = false;
     // The drawn part: when the ball touches, and the end.
     hidden var _t1 as Float = NV.HOLD;
@@ -406,6 +405,7 @@ class NearView extends ReplayView {
         var p = _b.pics;
         _phase = phase;
         _paused = false;
+        _coveredAt = 0;
         _t0 = System.getTimer();
         if (phase == NV.PASS && p != null) {
             _k = p.lo;
@@ -420,13 +420,9 @@ class NearView extends ReplayView {
         WatchUi.requestUpdate();
     }
 
-    // Something was touched.
-    hidden function touch() as Void {
-        _touched = System.getTimer();
-    }
-
-    function idleMs() as Number {
-        return System.getTimer() - _touched;
+    hidden function later(ms as Number) as Void {
+        _t0 += ms;
+        _kAt += ms;
     }
 
     // The screen stays on while it plays (the watch allows about a minute at a time).
@@ -490,7 +486,7 @@ class NearView extends ReplayView {
         if (p != null && p.busy()) {
             p.work(NB.STEPS_FRAME);
         }
-        if (!_fixed) {
+        if (!covered() && !_fixed) {
             step();
             var m = moving() || (p != null && p.busy());
             if (m || _fast || _b.coming()) {
@@ -500,14 +496,20 @@ class NearView extends ReplayView {
                 startTimer(m ? NV.FRAME_MS : 1000);
             }
             if (!m && idleMs() > NV.IDLE_MS) {
-                WatchUi.popView(WatchUi.SLIDE_DOWN);
+                phoneLink().closeReplay(WatchUi.SLIDE_DOWN);
             }
         }
         simInjectTick();
     }
 
-    // A piece of the pictures came (it is drawn between the frames), or new words.
-    function changed() as Void {
+    // A piece of the pictures came (it is drawn between the frames), or new words: with a call taken back the colours
+    // of the mark and its line are others too.
+    function changed(words as Boolean) as Void {
+        if (words) {
+            _s = new CCScene(_b.rec);
+            prepare();
+            setUp(_b);
+        }
         if (!_fast) {
             startTimer(NV.FRAME_MS);
         }
@@ -603,6 +605,10 @@ class NearView extends ReplayView {
     // ---- drawing -------------------------------------------------------------------
 
     function onUpdate(dc as Dc) as Void {
+        if (covered()) {
+            phoneLink().draw(dc);
+            return;
+        }
         var w = dc.getWidth();
         var h = dc.getHeight();
         var t = now();
@@ -1016,6 +1022,7 @@ class NearView extends ReplayView {
 
 // Tap: skip the drawing; on the pictures the left and right side go one picture back and on, the
 // middle stops and plays. Swipe up or down: from above, or the picture. START: from the beginning. BACK closes.
+// While a call covers it, each of them only hides that.
 class NearDelegate extends WatchUi.BehaviorDelegate {
     hidden var _v as NearView;
 
@@ -1025,13 +1032,17 @@ class NearDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onTap(evt as WatchUi.ClickEvent) as Boolean {
-        _v.tap(evt.getCoordinates()[0], System.getDeviceSettings().screenWidth);
+        if (!_v.hidesCall()) {
+            _v.tap(evt.getCoordinates()[0], System.getDeviceSettings().screenWidth);
+        }
         return true;
     }
 
     function onKey(evt as WatchUi.KeyEvent) as Boolean {
         if (evt.getKey() == WatchUi.KEY_ENTER) {
-            _v.restart();
+            if (!_v.hidesCall()) {
+                _v.restart();
+            }
             return true;
         }
         return false;
@@ -1042,17 +1053,20 @@ class NearDelegate extends WatchUi.BehaviorDelegate {
     }
 
     function onNextPage() as Boolean {
-        _v.flip();
+        if (!_v.hidesCall()) {
+            _v.flip();
+        }
         return true;
     }
 
     function onPreviousPage() as Boolean {
-        _v.flip();
-        return true;
+        return onNextPage();
     }
 
     function onBack() as Boolean {
-        WatchUi.popView(WatchUi.SLIDE_DOWN);
+        if (!_v.hidesCall()) {
+            WatchUi.popView(WatchUi.SLIDE_DOWN);
+        }
         return true;
     }
 }
