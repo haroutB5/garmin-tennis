@@ -170,7 +170,8 @@ the recent list and the match menu item.
 
 With LineCall 0.6.0 or later (Settings > Garmin watch > *Replay on the watch*, on by
 default) every ball that landed near a line at the phone's end or the far one comes to
-the watch, **called or not**, and the last one can be looked at again without the phone:
+the watch, **called or not**, and the last one can be looked at again without the phone
+(LineCall leaves out balls only sent back between points):
 
 * **▶ REPLAY** in the middle of the score screen: a lime pill for 20 s after the ball
   landed, then a round button that stays. Its bright part is how much of the camera's
