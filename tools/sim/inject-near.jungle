@@ -1,0 +1,6 @@
+# Simulator build with injected balls near a line (tools/sim/inject-near/SimInjectNear.mc):
+#   tools/sim/build-inject.sh venu3 inject-near
+project.manifest = ../../manifest.xml
+base.sourcePath = ../../source;inject-near
+base.resourcePath = ../../resources
+base.excludeAnnotations = no_inject

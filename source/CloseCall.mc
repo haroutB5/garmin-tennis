@@ -43,12 +43,14 @@ module CC {
     const V_IN = 0;
     const V_OUT = 1;
     const V_CLOSE = 2;
+    const V_NONE = 3;         // LineCall called nothing (0.8.0, kind 5: only in a near ball's record, NearBall.mc)
 
     const H_OVERLAP = 0;      // IN on the paint: the part on the paint in lime
     const H_IN_OUTLINE = 1;   // IN off the paint: a lime outline
     const H_GAP = 2;          // OUT: the gap from the line to the mark in red
     const H_OUT_OUTLINE = 3;  // OUT with no gap to show: a red outline
     const H_NONE = 4;         // too close to call: only the halo
+    const H_PLAIN = 5;        // not called: a white outline
 
     const LW = 0.05;          // paint width, m
     const SPAN = 0.26;        // "from above": 26 cm across unless the mark needs more
@@ -62,6 +64,7 @@ module CC {
     const LIME = 0xE4FF3C;
     const RED = 0xFF5A4E;
     const AMBER = 0xFFB23C;
+    const GREY = 0xC3CAD6;
     const SURROUND = 0x1D3F73;
     const COURT = 0x2B65B5;
     const LINE = 0xEEF1F6;
@@ -117,7 +120,12 @@ module CC {
 
     // As CloseCallRecord.valid (and fromArray) on the phone.
     function valid(r as Array<Number>) as Boolean {
-        if (r.size() < SIZE || r[0] != VERSION || r[1] < 0 || r[1] > 4) {
+        return r.size() >= SIZE && r[1] <= 4 && drawable(r);
+    }
+
+    // The same, or a near ball LineCall called nothing for (kind 5).
+    function drawable(r as Array<Number>) as Boolean {
+        if (r.size() < SIZE || r[0] != VERSION || r[1] < 0 || r[1] > 5) {
             return false;
         }
         var ox = r[4].toFloat();
@@ -129,21 +137,21 @@ module CC {
 
     function verdict(r as Array<Number>) as Number {
         var k = r[1];
-        return k == 0 ? V_IN : (k == 4 ? V_CLOSE : V_OUT);
+        return k == 0 ? V_IN : (k == 4 ? V_CLOSE : (k == 5 ? V_NONE : V_OUT));
     }
 
     // The chip's word, as the phone's (ZoomVerdict.word).
     function word(v as Number) as String {
-        return v == V_IN ? "IN" : (v == V_OUT ? "OUT" : "TOO CLOSE TO CALL");
+        return v == V_IN ? "IN" : (v == V_OUT ? "OUT" : (v == V_NONE ? "NOT CALLED" : "TOO CLOSE TO CALL"));
     }
 
     // The kind the phone called (the list says FAULT where the chip says OUT).
     function kindWord(r as Array<Number>) as String {
-        return ["IN", "OUT", "FAULT", "DOUBLE FAULT", "TOO CLOSE"][r[1]] as String;
+        return ["IN", "OUT", "FAULT", "DOUBLE FAULT", "TOO CLOSE", "NOT CALLED"][r[1]] as String;
     }
 
     function color(v as Number) as Number {
-        return v == V_IN ? LIME : (v == V_OUT ? RED : AMBER);
+        return v == V_IN ? LIME : (v == V_OUT ? RED : (v == V_NONE ? GREY : AMBER));
     }
 
     function chipInk(v as Number) as Number {
@@ -379,6 +387,8 @@ class CCScene {
         var mCm = margin * 100;
         if (verdict == CC.V_CLOSE) {
             highlight = CC.H_NONE;
+        } else if (verdict == CC.V_NONE) {
+            highlight = CC.H_PLAIN;
         } else if (verdict == CC.V_IN) {
             highlight = (mCm < 0 && mCm + spanOut * 100 > -100 * CC.LW) ? CC.H_OVERLAP : CC.H_IN_OUTLINE;
         } else {
@@ -573,6 +583,18 @@ class CCProj {
     // Distance from the camera to a ground point, along the view.
     function depth(x as Float, y as Float) as Float {
         return (x - _cx) * _fx + (y - _cy) * _fy - cz * _fz;
+    }
+
+    // One world point -> [x, y] on the screen and its distance along the view, null when it is behind the camera.
+    function point(x as Float, y as Float, z as Float) as Array<Float>? {
+        var dx = x - _cx;
+        var dy = y - _cy;
+        var dz = z - cz;
+        var d = dx * _fx + dy * _fy + dz * _fz;
+        if (d < 0.05) {
+            return null;
+        }
+        return [w / 2 + focal * (dx * _rx + dy * _ry) / d, h / 2 - focal * (dx * _vx + dy * _vy + dz * _vz) / d, d] as Array<Float>;
     }
 
     // A world polygon (x, y flat) at height z (or a wall when zs is given per point) -> screen

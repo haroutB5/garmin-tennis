@@ -8,8 +8,9 @@ import Toybox.WatchUi;
 // a half scores for that player. Each half: games (set formats) | big points,
 // and on the right a top-down court (them at the top, me at the bottom) with
 // the server behind their baseline and the service box the serve must land in.
-// The middle band (a dead zone for taps) has completed sets | match time, and
-// the footer heart rate and the time of day.
+// The middle band (a dead zone for taps) has completed sets | match time | the
+// replay button once LineCall sent a ball near a line, and the footer heart
+// rate and the time of day.
 class ScoreView extends WatchUi.View {
     hidden var _c as MatchController;
     hidden var _timer as Timer.Timer? = null;
@@ -52,6 +53,7 @@ class ScoreView extends WatchUi.View {
 
     function onShow() as Void {
         phoneLink().scoreView = self;   // LineCall auto scoring scores only here
+        phoneLink().under = self;       // ... and under a replay opened from here
         var t = new Timer.Timer();
         t.start(method(:tick), 1000, true);
         _timer = t;
@@ -70,6 +72,12 @@ class ScoreView extends WatchUi.View {
 
     function tick() as Void {
         simInjectTick();
+        // Pictures of the last ball near a line that have come and are not drawn yet.
+        var b = NB.last();
+        var p = b != null ? b.pics : null;
+        if (p != null && p.busy()) {
+            p.work(NB.STEPS);
+        }
         WatchUi.requestUpdate();
     }
 
@@ -142,6 +150,18 @@ class ScoreView extends WatchUi.View {
         WatchUi.requestUpdate();
     }
 
+    // The court column's left edge; the middle band ends 12 px before it.
+    hidden function courtLeft(w as Number) as Number {
+        return (w * 0.778).toNumber() - (w * 0.23).toNumber() / 2;
+    }
+
+    // The ball whose replay a tap at (x, y) opens, null when it is not on the button.
+    function replayAt(x as Number, y as Number) as NearBall? {
+        var ds = System.getDeviceSettings();
+        var w = ds.screenWidth;
+        return NearButton.hit(x, y, w, ds.screenHeight, courtLeft(w) - 12) ? NB.last() : null;
+    }
+
     function onUpdate(dc as Dc) as Void {
         var w = dc.getWidth();
         var h = dc.getHeight();
@@ -174,7 +194,7 @@ class ScoreView extends WatchUi.View {
         // the round edge (corners checked against the safe circle).
         var cw = (w * 0.23).toNumber();
         var ch = (h * 0.48).toNumber();
-        var x0 = (w * 0.778).toNumber() - cw / 2;
+        var x0 = courtLeft(w);
         var y0 = cy - ch / 2;
         drawCourt(dc, x0, y0, cw, ch, h, m);
 
@@ -230,12 +250,23 @@ class ScoreView extends WatchUi.View {
         }
         dc.setColor(_c.paused ? Ui.RED : Ui.TEXT, Graphics.COLOR_TRANSPARENT);
         var timeL = (w * 0.31).toNumber();
-        var tx = (timeL + bandR) / 2 + 6;
         var timeStr = MatchController.fmtTime(_c.matchMs());
-        var tf = Ui.fontFor(dc, timeStr,
-                            [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY] as Array<Graphics.FontType>,
-                            bandR - timeL - 8);
-        dc.drawText(tx, cy, tf, timeStr, Ui.CV);
+        var btn = NearButton.box(w, h, bandR);
+        if (btn == null) {
+            var tx = (timeL + bandR) / 2 + 6;
+            var tf = Ui.fontFor(dc, timeStr,
+                                [Graphics.FONT_SMALL, Graphics.FONT_TINY, Graphics.FONT_XTINY] as Array<Graphics.FontType>,
+                                bandR - timeL - 8);
+            dc.drawText(tx, cy, tf, timeStr, Ui.CV);
+        } else {
+            // The replay button at the right end; the match time beside it once the button is small.
+            var room = btn[0] - timeL - 12;
+            if (room > w / 8) {
+                dc.drawText(timeL + 4 + room / 2, cy, CCDraw.fitPx(dc, timeStr, (h * 0.075).toNumber(), room, Graphics.FONT_XTINY),
+                            timeStr, Ui.CV);
+            }
+            NearButton.draw(dc, w, h, bandR);
+        }
 
         // Footer: heart rate and time of day (the match time is in the band).
         var foot = Ui.timeOfDay();

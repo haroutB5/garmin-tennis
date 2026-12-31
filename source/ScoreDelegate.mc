@@ -5,7 +5,8 @@ import Toybox.WatchUi;
 // Input on the scoring screen (Venu 3: touch + START top-right + BACK bottom-right).
 //   tap top half      -> point to opponent
 //   tap bottom half   -> point to me
-//   middle band       -> ignored (dead zone against sloppy taps)
+//   middle band       -> ignored (dead zone against sloppy taps), but for the REPLAY
+//                        button in it: the last ball near a line (NearView.mc)
 //   BACK / swipe right-> undo last point
 //   START or hold BACK-> match menu (pause, end, ...)
 class ScoreDelegate extends WatchUi.BehaviorDelegate {
@@ -25,6 +26,15 @@ class ScoreDelegate extends WatchUi.BehaviorDelegate {
         // A close call prompt: REPLAY plays it, a tap elsewhere only hides it (it does not score).
         if (phoneLink().promptTap(evt)) {
             return true;
+        }
+        // The replay button; not under a call that covers it. While paused as well.
+        if (!phoneLink().active()) {
+            var at = evt.getCoordinates();
+            var near = _v.replayAt(at[0], at[1]);
+            if (near != null) {
+                phoneLink().openNear(near);
+                return true;
+            }
         }
         // A LineCall call on screen: the tap still scores and hides it.
         phoneLink().dismiss();
@@ -110,6 +120,7 @@ class ScoreDelegate extends WatchUi.BehaviorDelegate {
 }
 
 function showSummary(c as MatchController) as Void {
+    phoneLink().under = null;
     var v = new SummaryView(c);
     WatchUi.switchToView(v, new SummaryDelegate(c, v), WatchUi.SLIDE_UP);
 }
@@ -127,6 +138,11 @@ function showScoreWith(c as MatchController, msg as String?) as Void {
     }
 }
 
+// "OUT · 18 cm past" for the match menu.
+function nearLabel(b as NearBall) as String {
+    return b.word + " · " + b.dist;
+}
+
 // The match menu's "Close calls" line: the newest, or none yet.
 function closeCallsLabel() as String {
     var l = CC.recent();
@@ -141,12 +157,21 @@ function closeCallsLabel() as String {
 function openMatchMenu(c as MatchController) as Void {
     var m = new WatchUi.Menu2({:title => "Match"});
     m.addItem(new WatchUi.MenuItem(c.paused ? "Resume" : "Pause", c.paused ? "Timer is stopped" : "Stop the timer", :pause, null));
+    // The last ball near a line, as the score screen's button.
+    var near = NB.last();
+    if (near != null) {
+        m.addItem(new WatchUi.MenuItem("Replay near line", nearLabel(near), :near, null));
+    }
     m.addItem(new WatchUi.MenuItem("End match", c.match.scoreString().length() > 0 ? c.match.scoreString() : "Show summary", :end, null));
     if (c.match.pointCount == 0) {
         m.addItem(new WatchUi.MenuItem("Swap server", c.match.server == Tennis.ME ? "Them to serve first" : "Me to serve first", :swap, null));
     }
     m.addItem(new WatchUi.MenuItem("LineCall scoring", Auto.endLabel(phoneLink().auto.myEnd(c.match)), :auto, null));
-    m.addItem(new WatchUi.MenuItem("Close calls", closeCallsLabel(), :closecalls, null));
+    if (near != null) {
+        m.addItem(new WatchUi.MenuItem("Balls near a line", "The last " + NB.KEEP, :closecalls, null));
+    } else {
+        m.addItem(new WatchUi.MenuItem("Close calls", closeCallsLabel(), :closecalls, null));
+    }
     m.addItem(new WatchUi.MenuItem("Back to score", null, :back, null));
     WatchUi.pushView(m, new MatchMenuDelegate(c), WatchUi.SLIDE_UP);
 }
@@ -175,6 +200,12 @@ class MatchMenuDelegate extends WatchUi.Menu2InputDelegate {
         } else if (id == :swap) {
             _c.swapFirstServer();
             WatchUi.popView(WatchUi.SLIDE_DOWN);
+        } else if (id == :near) {
+            WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
+            var b = NB.last();
+            if (b != null) {
+                phoneLink().openNear(b);
+            }
         } else if (id == :closecalls) {
             WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
             openCloseCalls();

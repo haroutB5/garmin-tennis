@@ -33,6 +33,10 @@ import Toybox.WatchUi;
 // close call's replay record. It is kept for "Recent close calls" and, when
 // fresh, prompts with the verdict and a REPLAY button (after the call's own
 // overlay, if that is showing).
+//
+// 0.8.0, balls near a line (NearBall.mc): "nb" carries one ball as it was
+// measured, "np" a piece of the camera's pictures of it. They do not prompt:
+// the score screen's button and the match menu open the last one's replay.
 module Call {
     const IN = 0;
     const OUT = 1;
@@ -193,6 +197,8 @@ class PhoneLink {
     hidden var _ccNext as Array<Number>? = null;
     hidden var _ccNextAt as Number = 0;
     var replay as ReplayView? = null;
+    // The score screen a replay was opened over: a point LineCall awards meanwhile is still scored.
+    var under as ScoreView? = null;
 
     function initialize() {
     }
@@ -229,6 +235,10 @@ class PhoneLink {
 
     // Also the entry point for the simulator's injected calls (tools/sim).
     function handle(data as Object?) as Void {
+        if (NB.isNear(data)) {
+            nearBall(data as Dictionary);
+            return;
+        }
         var cc = CC.parse(data);
         if (cc != null) {
             closeCall(cc, data as Dictionary);
@@ -256,8 +266,10 @@ class PhoneLink {
         var r = Auto.NO_AWARD;
         var ev = 0;
         var ctl = getApp().controller;
+        var open = replay;
         if (a != null) {
-            var sv = scoreView;
+            // Under a replay the score screen is still the one in use.
+            var sv = scoreView == null && open != null ? under : scoreView;
             var m = (ctl != null && sv != null && !ctl.paused) ? ctl.match : null;
             r = auto.onAward(a, System.getTimer(), nowS, m);
             if (r >= 0 && ctl != null && sv != null) {
@@ -271,6 +283,11 @@ class PhoneLink {
                 received++;
                 System.println("PhoneLink award " + (a[0] == Auto.NEAR ? "NEAR" : "FAR") + " " + Auto.reasonWord(a[1]) + " n=" + a[2] + " -> " + r);
             }
+        }
+        // A new call while a replay nobody has touched for a while is open: play has gone on, the score is wanted.
+        if (c != null && open != null && open.idleMs() > NV.PLAY_MS) {
+            WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
+            open = null;
         }
         var shown = r >= 0 || r == Auto.SKIP_ENDS;
         var vibe = [] as Array<Attention.VibeProfile>;
@@ -296,8 +313,60 @@ class PhoneLink {
             }
         }
         if (r >= 0 && ctl != null && (ev & Tennis.EV_MATCH) != 0) {
+            if (open != null) {
+                WatchUi.popView(WatchUi.SLIDE_IMMEDIATE);
+            }
             ctl.pause();
             showSummary(ctl);
+        }
+    }
+
+    // A ball near a line, or a piece of its pictures. No buzz and no prompt: play goes on, the button is there.
+    hidden function nearBall(d as Dictionary) as Void {
+        var b;
+        if ((d.get("t") as String).equals("nb")) {
+            b = NB.parse(d);
+            if (b == null) {
+                return;
+            }
+            var w = Call.num((d.get("w") as Object?), 0);
+            b.cameAt = w <= 0 || Time.now().value() - w <= NB.FRESH_S ? System.getTimer() : 0;
+            if (NB.keep(b)) {
+                received++;
+            } else {
+                b = NB.byId(b.id);
+            }
+            System.println("PhoneLink near ball " + (b as NearBall).word + " " + (b as NearBall).dist + " t=" + System.getTimer());
+        } else {
+            b = NB.piece(d);
+            if (b == null) {
+                return;
+            }
+            var p = b.pics;
+            if (p != null && NB.open == null && b == NB.last()) {
+                p.work(NB.STEPS);
+            }
+            System.println("PhoneLink pictures " + (b.none ? "none" : (b.pics as NearPics).upTo + " of " + (b.pics as NearPics).total) + " t=" + System.getTimer());
+        }
+        var v = replay;
+        if (v != null && v instanceof NearView && v.ball() == b) {
+            v.changed();
+        }
+        WatchUi.requestUpdate();
+    }
+
+    // The replay of a ball near a line, over the screen that is open (in place of another replay).
+    function openNear(b as NearBall) as Void {
+        var v = replay;
+        if (v != null && v instanceof NearView) {
+            v.show(b);
+            return;
+        }
+        var n = new NearView(b);
+        if (v != null) {
+            WatchUi.switchToView(n, new NearDelegate(n), WatchUi.SLIDE_IMMEDIATE);
+        } else {
+            WatchUi.pushView(n, new NearDelegate(n), WatchUi.SLIDE_UP);
         }
     }
 
@@ -406,6 +475,12 @@ class PhoneLink {
     // Play a record: in the replay already open, or a new one over the current screen.
     // at: a fixed moment (seconds) for the simulator's screenshots, else null.
     function openReplay(r as Array<Number>, at as Float?) as Void {
+        // LineCall 0.6.0 sends the same ball with its flight and pictures as well.
+        var b = at == null ? NB.ofRecord(r) : null;
+        if (b != null) {
+            openNear(b);
+            return;
+        }
         var v = replay;
         if (v != null) {
             v.play(r, at);

@@ -105,8 +105,10 @@ module CCDraw {
 
     // The two-line readout in a dark pill, centred at (cx, y) (the first line's centre).
     function readout(dc as Dc, cx as Number, y as Number, h as Number, r as Array<Number>) as Void {
-        var main = CC.readMain(r);
-        var sub = CC.readSub(r);
+        words(dc, cx, y, h, CC.readMain(r), CC.readSub(r), CC.LIME);
+    }
+
+    function words(dc as Dc, cx as Number, y as Number, h as Number, main as String, sub as String, col as Number) as Void {
         var room = Ui.roomAt(dc, y - h / 30, y + (h * 0.09).toNumber());
         var fm = fitPx(dc, main, (h * 0.064).toNumber(), room - 24, Graphics.FONT_SMALL);
         var fs = fitPx(dc, sub, (h * 0.046).toNumber(), room - 24, Graphics.FONT_XTINY);
@@ -121,7 +123,7 @@ module CCDraw {
         var bot = y2 + (dc.getFontHeight(fs) * 0.55).toNumber();
         CCDraw.ink(dc, CC.CHIP_INK);
         dc.fillRoundedRectangle(cx - pw / 2, top, pw, bot - top, 14);
-        CCDraw.ink(dc, CC.LIME);
+        CCDraw.ink(dc, col);
         dc.drawText(cx, y, fm, main, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         CCDraw.ink(dc, CC.READ_INK);
         dc.drawText(cx, y2, fs, sub, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
@@ -255,6 +257,11 @@ class ReplayView extends WatchUi.View {
         return frozen == null && now() >= CCReplay.END;
     }
 
+    // How long nothing was touched, ms.
+    function idleMs() as Number {
+        return System.getTimer() - _t0;
+    }
+
     // Straight to the end ("from above").
     function skip() as Void {
         _t0 = System.getTimer() - (CCReplay.END * 1000).toNumber() - 1;
@@ -275,7 +282,7 @@ class ReplayView extends WatchUi.View {
         try {
             t.start(method(:tick), ms, true);
             _timer = t;
-            _fast = ms == CCReplay.FRAME_MS;
+            _fast = ms < 1000;
         } catch (e) {
             _timer = null;
         }
@@ -335,9 +342,14 @@ class ReplayView extends WatchUi.View {
     // ---- the flight ---------------------------------------------------------------
 
     hidden function draw3d(dc as Dc, w as Number, h as Number, t as Float) as Void {
+        stage(dc, w, h, _s.cameraAt(t));
+        footprint(dc, w, CC.ramp(t, CCReplay.MARK_IN, CCReplay.MARK_FADE), CC.ramp(t, CCReplay.VERDICT, CCReplay.HL_FADE));
+    }
+
+    // The court as a camera (its place, what it looks at, field of view) sees it.
+    hidden function stage(dc as Dc, w as Number, h as Number, cam as Array<Float>) as Void {
         var s = _s;
-        var p = _p;
-        p.set(s.cameraAt(t), w.toFloat(), h.toFloat());
+        _p.set(cam, w.toFloat(), h.toFloat());
         // Sky: dark at the top, lighter toward the horizon.
         var bands = 6;
         for (var i = 0; i < bands; i++) {
@@ -355,18 +367,20 @@ class ReplayView extends WatchUi.View {
             line(dc, L[i], L[i + 1], L[i + 2], L[i + 3]);
         }
         rect(dc, -6.4, 6.4, -0.03, 0.03, CC.NET, 1.0);
+    }
 
-        // The footprint: the soft halo out to 2 sigma, then the mark.
-        var show = CC.ramp(t, CCReplay.MARK_IN, CCReplay.MARK_FADE);
+    // The footprint: the soft halo out to 2 sigma, then the mark (show, 0..1), and what decides it (hl, 0..1).
+    hidden function footprint(dc as Dc, w as Number, show as Float, hl as Float) as Void {
+        var s = _s;
+        var p = _p;
         if (show > 0) {
             for (var j = 0; j < _halosW.size(); j++) {
                 world(dc, _halosW[j], CC.MARK, 0.07 * show);
             }
             world(dc, _ellW, CC.MARK, (s.unsure ? 0.4 : 0.72) * show);
         }
-        var hl = CC.ramp(t, CCReplay.VERDICT, CCReplay.HL_FADE);
         if (hl > 0) {
-            var col = s.verdict == CC.V_IN ? CC.LIME : CC.RED;
+            var col = s.verdict == CC.V_IN ? CC.LIME : (s.verdict == CC.V_NONE ? CC.INK5 : CC.RED);
             var q = _hlW;
             if (q != null) {
                 world(dc, q, col, (s.highlight == CC.H_OVERLAP ? 0.95 : 0.9) * hl);
@@ -623,26 +637,46 @@ class ReplayDelegate extends WatchUi.BehaviorDelegate {
 
 // ---- Recent close calls --------------------------------------------------------------
 
-// Open the list (match menu, or hold BACK on the setup screen).
+// Open the list (match menu, or hold BACK on the setup screen): the balls near a line LineCall 0.6.0
+// sends, and close calls that came without one (an older LineCall).
 function openCloseCalls() as Void {
-    var list = CC.recent();
+    var near = NB.list();
+    var all = CC.recent();
+    var list = [] as Array<Array<Number>>;
+    for (var i = 0; i < all.size(); i++) {
+        if (NB.ofRecord(all[i]) == null) {
+            list.add(all[i]);
+        }
+    }
     var h = System.getDeviceSettings().screenHeight;
     var m = new WatchUi.CustomMenu((h * 0.2).toNumber(), CC.STAGE, {
-        :title => new CCTitle(),
+        :title => new CCTitle(near.size() > 0 ? "NEAR A LINE" : "CLOSE CALLS"),
         :titleItemHeight => (h * 0.22).toNumber()
     });
-    if (list.size() == 0) {
-        m.addItem(new CCItem(:none, null));
+    if (list.size() == 0 && near.size() == 0) {
+        m.addItem(new CCItem(:none, null, null));
     }
-    for (var i = 0; i < list.size(); i++) {
-        m.addItem(new CCItem(i, list[i]));
+    // Newest first: both lists are.
+    var i = 0;
+    var j = 0;
+    while (i < near.size() || j < list.size()) {
+        if (j >= list.size() || (i < near.size() && near[i].rec[16] >= list[j][16])) {
+            m.addItem(new CCItem(i + j, near[i].rec, near[i]));
+            i++;
+        } else {
+            m.addItem(new CCItem(i + j, list[j], null));
+            j++;
+        }
     }
     WatchUi.pushView(m, new CCMenuDelegate(), WatchUi.SLIDE_UP);
 }
 
 class CCTitle extends WatchUi.Drawable {
-    function initialize() {
+    hidden var _t as String;
+
+    function initialize(t as String) {
         Drawable.initialize({});
+        _t = t;
     }
 
     function draw(dc as Dc) as Void {
@@ -651,17 +685,19 @@ class CCTitle extends WatchUi.Drawable {
         var y = (dc.getHeight() * 0.62).toNumber();
         CCDraw.ink(dc, CC.INK5);
         dc.drawText(dc.getWidth() / 2, y, ccFont((System.getDeviceSettings().screenHeight * 0.06).toNumber(), Graphics.FONT_SMALL),
-                    "CLOSE CALLS", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+                    _t, Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 }
 
-// One kept close call: the verdict chip and the readout, then where and when.
+// One kept close call, or ball near a line: the verdict chip and the distance, then where and when.
 class CCItem extends WatchUi.CustomMenuItem {
     var rec as Array<Number>?;
+    var ball as NearBall?;
 
-    function initialize(id as Object, r as Array<Number>?) {
+    function initialize(id as Object, r as Array<Number>?, b as NearBall?) {
         CustomMenuItem.initialize(id, {});
         rec = r;
+        ball = b;
     }
 
     function draw(dc as Dc) as Void {
@@ -683,12 +719,14 @@ class CCItem extends WatchUi.CustomMenuItem {
                         Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
             return;
         }
+        var b = ball;
         var v = CC.verdict(r);
-        var word = v == CC.V_CLOSE ? "CLOSE" : CC.word(v);
+        var word = v == CC.V_CLOSE ? "CLOSE" : (b != null ? b.word : CC.word(v));
         var cf = ccFont((sh * 0.048).toNumber(), Graphics.FONT_TINY);
-        var main = CC.readMain(r);
-        var mf = ccFont((sh * 0.052).toNumber(), Graphics.FONT_TINY);
+        var main = b != null ? b.dist : CC.readMain(r);
         var y1 = cy - h / 7;
+        var mf = CCDraw.fitPx(dc, main, (sh * 0.052).toNumber(),
+                              w - 40 - dc.getTextWidthInPixels(word, cf) - dc.getFontHeight(cf), Graphics.FONT_TINY);
         var cwid = dc.getTextWidthInPixels(word, cf) + (dc.getFontHeight(cf) * 0.84).toNumber();
         var mw = dc.getTextWidthInPixels(main, mf);
         var gap = 12;
@@ -696,7 +734,7 @@ class CCItem extends WatchUi.CustomMenuItem {
         CCDraw.chip(dc, x0 + cwid / 2, y1, word, cf, CC.color(v), CC.chipInk(v), CC.STAGE, cwid);
         CCDraw.ink(dc, CC.LIME);
         dc.drawText(x0 + cwid + gap, y1, mf, main, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
-        var sub = CC.place(r);
+        var sub = b != null ? b.line : CC.place(r);
         var t = CC.clock(r);
         if (t.length() > 0) {
             sub = sub + " · " + t;
@@ -718,7 +756,12 @@ class CCMenuDelegate extends WatchUi.Menu2InputDelegate {
             WatchUi.popView(WatchUi.SLIDE_DOWN);
             return;
         }
-        phoneLink().openReplay(r, null);
+        var b = (item as CCItem).ball;
+        if (b != null) {
+            phoneLink().openNear(b);
+        } else {
+            phoneLink().openReplay(r, null);
+        }
     }
 
     function onBack() as Void {
